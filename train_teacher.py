@@ -57,6 +57,8 @@ parser.add_argument('--max_batches', type=int, default=None,
                     help='cap batches per epoch (for smoke tests only)')
 parser.add_argument('--results_json', type=str, default=None,
                     help='optional path to write final-epoch results JSON')
+parser.add_argument('--save_dir', type=str, default='save_teacher_model',
+                    help='directory for saving and loading model/state checkpoints (default: save_teacher_model)')
 
 args = parser.parse_args()
 
@@ -192,7 +194,7 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device,
 
             if args.save and ((epoch + 1) % 10 == 0 or (epoch + 1) == args.num_epoch):
                 this_file_path = os.path.dirname(os.path.abspath(__file__))
-                save_folder = os.path.join(this_file_path, 'save_teacher_model')
+                save_folder = args.save_dir if os.path.isabs(args.save_dir) else os.path.join(this_file_path, args.save_dir)
                 util.save_models(net.state_dict(), save_folder, suffix=args.model_name)
                 states = {
                     'epoch': epoch + 1,
@@ -266,6 +268,12 @@ def main():
     resume_ckpt = None
     if args.resume is not None:
         model_path = args.resume
+        if not os.path.exists(model_path):
+            this_file_path = os.path.dirname(os.path.abspath(__file__))
+            save_folder = args.save_dir if os.path.isabs(args.save_dir) else os.path.join(this_file_path, args.save_dir)
+            candidate_path = os.path.join(save_folder, model_path)
+            if os.path.exists(candidate_path):
+                model_path = candidate_path
         if os.path.exists(model_path):
             print(f"Loading model from {model_path}")
             resume_ckpt = torch.load(model_path, map_location='cpu', weights_only=False)
@@ -337,9 +345,9 @@ def main():
     
     # Save instructions
     if args.save:
-        save_path = os.path.join(os.path.dirname(__file__), 
-                                'save_teacher_model', 
-                                f'model_{args.model_name}.pt')
+        this_file_path = os.path.dirname(os.path.abspath(__file__))
+        save_folder = args.save_dir if os.path.isabs(args.save_dir) else os.path.join(this_file_path, args.save_dir)
+        save_path = os.path.join(save_folder, f'model_{args.model_name}.pt')
         print("\n" + "="*80)
         print("Teacher Model Saved!")
         print("="*80)

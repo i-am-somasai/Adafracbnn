@@ -62,6 +62,8 @@ parser.add_argument('--gate_lr', '-glr', type=float, default=0.02,
                     help='learning rate for adaptive gate_logits with weight_decay=0 (default: 0.02)')
 parser.add_argument('--results_json', type=str, default=None,
                     help='optional path to write final-epoch results JSON')
+parser.add_argument('--save_dir', type=str, default='save_CIFAR10_model',
+                    help='directory for saving and loading model/state checkpoints (default: save_CIFAR10_model)')
 parser.add_argument('--pg_kd', action='store_true',
                     help='enable PG-only feature KD on upgraded channels')
 parser.add_argument('--pg_kd_weight', type=float, default=0.5,
@@ -384,7 +386,7 @@ def train_model(trainloader, testloader, net,
             if args.save and ((epoch + 1) % 10 == 0 or (epoch + 1) == args.num_epoch):
                 print("Saving the trained model and states (epoch {}).".format(epoch + 1))
                 this_file_path = os.path.dirname(os.path.abspath(__file__))
-                save_folder = os.path.join(this_file_path, 'save_CIFAR10_model')
+                save_folder = args.save_dir if os.path.isabs(args.save_dir) else os.path.join(this_file_path, args.save_dir)
                 suffix = _ARCH + '-finetune' if args.finetune else _ARCH
                 util.save_models(net.state_dict(), save_folder, suffix=suffix)
                 states = {
@@ -568,6 +570,12 @@ def main():
     resume_ckpt = None
     if args.resume is not None:
         model_path = args.resume
+        if not os.path.exists(model_path):
+            this_file_path = os.path.dirname(os.path.abspath(__file__))
+            save_folder = args.save_dir if os.path.isabs(args.save_dir) else os.path.join(this_file_path, args.save_dir)
+            candidate_path = os.path.join(save_folder, model_path)
+            if os.path.exists(candidate_path):
+                model_path = candidate_path
         if os.path.exists(model_path):
             print("@ Load trained model from {}.".format(model_path))
             resume_ckpt = torch.load(model_path, map_location='cpu', weights_only=False)

@@ -8,7 +8,9 @@ __pycache__/
 data/
 cifar10_data/
 save_CIFAR10_model/
+save_CIFAR10_model_smoke/
 save_teacher_model/
+save_teacher_model_smoke/
 results/
 checkpoints/
 

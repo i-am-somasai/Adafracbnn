@@ -36,7 +36,9 @@ def main(argv=None):
 
     check_preconditions(epochs, args.allow_cpu, args.data_dir, out_dir)
 
-    ckpt_path = os.path.join(REPO_ROOT, "save_teacher_model", "states_teacher.pt")
+    save_dir = os.path.join(REPO_ROOT, "save_teacher_model_smoke" if args.smoke else "save_teacher_model")
+    print(f"checkpoint dir: {save_dir}")
+    ckpt_path = os.path.join(save_dir, "states_teacher.pt")
     resume_path = find_resumable_checkpoint(ckpt_path, epochs)
     results_json = os.path.join(out_dir, "results_teacher.json")
     log_path = os.path.join(out_dir, "teacher.log")
@@ -48,6 +50,7 @@ def main(argv=None):
         "-b", str(args.batch_size),
         "-d", args.data_dir,
         "--seed", str(args.seed),
+        "--save_dir", save_dir,
         "--results_json", results_json,
         "-s",
     ]
@@ -57,7 +60,7 @@ def main(argv=None):
         cmd += ["--max_batches", str(args.max_batches)]
 
     run_and_tee(cmd, log_path)
-    copy_artifact(os.path.join(REPO_ROOT, "save_teacher_model", "model_teacher.pt"), out_dir)
+    copy_artifact(os.path.join(save_dir, "model_teacher.pt"), out_dir)
     copy_artifact(ckpt_path, out_dir)
 
 

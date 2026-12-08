@@ -47,7 +47,9 @@ def main(argv=None):
         epochs, args.allow_cpu, args.data_dir, out_dir, teacher_path=args.teacher_path
     )
 
-    ckpt_path = os.path.join(REPO_ROOT, "save_CIFAR10_model", "states_adaptive-pg-kd.pt")
+    save_dir = os.path.join(REPO_ROOT, "save_CIFAR10_model_smoke" if args.smoke else "save_CIFAR10_model")
+    print(f"checkpoint dir: {save_dir}")
+    ckpt_path = os.path.join(save_dir, "states_adaptive-pg-kd.pt")
     resume_path = find_resumable_checkpoint(ckpt_path, epochs)
     tag = "adaptive-pg-kd_smoke" if args.smoke else "adaptive-pg-kd"
     results_json = os.path.join(out_dir, f"results_{tag}.json")
@@ -68,6 +70,7 @@ def main(argv=None):
         "-temp", str(args.kd_temperature),
         "-alpha", str(args.kd_alpha),
         "--seed", str(args.seed),
+        "--save_dir", save_dir,
         "--results_json", results_json,
         "-s",
     ]
@@ -78,7 +81,7 @@ def main(argv=None):
 
     run_and_tee(cmd, log_path)
     copy_artifact(
-        os.path.join(REPO_ROOT, "save_CIFAR10_model", "model_adaptive-pg-kd.pt"),
+        os.path.join(save_dir, "model_adaptive-pg-kd.pt"),
         out_dir,
         dst_name=f"model_{tag}.pt",
     )

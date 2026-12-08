@@ -39,6 +39,13 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `kaggle_run.ipynb`: Added single-parameterized Kaggle notebook (`STAGE`, `SEED`, `TEACHER_PATH`, `DRY_RUN`) with repo cloning, pinned dependency installation, fail-fast `pytest`, strict single-match teacher discovery, 1-epoch `--max_batches 20` KD pre-flight check, and output zipping.
 - `README.md`, `tests/test_runners.py`, `.github/workflows/ci.yml`: Added full Kaggle workflow documentation, wrapper unit tests, and `utils/metrics.py` lint coverage in CI.
 
+## Commit 8: Smoke Checkpoint Isolation & Notebook Teacher Discovery Preference
+- `cifar10.py`, `train_teacher.py`: Added `--save_dir` (defaulting to `save_CIFAR10_model` / `save_teacher_model`) for saving `model_*.pt` and `states_*.pt` and resolving `--resume` paths.
+- `scripts/run_teacher.py`, `scripts/run_adaptive_pg.py`, `scripts/run_adaptive_pg_kd.py`: Isolated `--smoke` checkpoints into `save_teacher_model_smoke` / `save_CIFAR10_model_smoke`, kept full runs in the default directories, passed `--save_dir` to child scripts, and printed `checkpoint dir: <path>` at startup.
+- `kaggle_run.ipynb`: Updated `DRY_RUN` cleanup to include `*_smoke` checkpoint directories, and updated `resolve_teacher_path()` to prefer a unique `save_teacher_model/` match when both `results/model_teacher.pt` and `save_teacher_model/model_teacher.pt` exist while still raising on 0 or ambiguous unrelated matches.
+- `.gitignore`, `tests/test_smoke_isolation.py`: Ignored `*_smoke/` checkpoint directories and added CPU tests for smoke/full isolation, interrupted full-run auto-resume, and teacher discovery.
+
+
 
 
 
