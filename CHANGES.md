@@ -29,5 +29,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `model/fracbnn_cifar10.py`: Replaced the unweighted mean of layer means in `ResNet.get_sparsity_loss()` and `ResNet.get_entropy_loss()` with **global, channel-weighted** objectives over all 672 gates (`sum / 672`). The budget term `(mean(gates_ste) - target_sparsity)^2` uses STE gates (hard 0/1 forward fraction, soft gradient), eliminating the uniform `g = 0.15` trap while letting layers allocate 2-bit channels unevenly as learned gating requires (in contrast to `scripts/finalize_budget.py`, which uses per-layer top-k only as a safe uniform fallback).
 - `cifar10.py`: Added `--gate_lr` (`-glr`, default `0.02`) and `build_optimizer()` putting `gate_logits` in a separate Adam param group with `weight_decay=0.0`; updated defaults `--sparsity_weight 1.0` and `--entropy_weight 0.05`; moved `set_temperature()` to the **start** of each epoch so epoch 0 starts at `T=5.0` and anneals linearly to `T=1.0`; added `unwrap_model()` for `DataParallel` safety.
 
+## Commit 6: Results JSON Metrics and `scripts/finalize_budget.py`
+- `utils/metrics.py`: Added hardware/gating metrics (`effective_bits` weighted by ResNet-20 layer bit-ops, `off_16ch_tiles` out of 42, `undecided_gate_fraction`, `gate_logit_stats`, `per_layer_2bit_fraction`, `overall_2bit_fraction`), `evaluate_gate_check()`, and `build_results_payload()` (recording `final_test_accuracy`, `best_test_accuracy_ref`, `n_eval_images`, `update_sparsity`, `seed`, `args`, `commit_hash`, `gpu_name`, `torch_version`).
+- `cifar10.py`, `train_teacher.py`: Added `--results_json` and wrote the final-epoch results JSON whenever `--results_json` or `--save` is used.
+- `scripts/finalize_budget.py`: Implemented fallback top-k per-layer budget enforcement (rounding `target_sparsity * C_out` per layer) followed by a 30-epoch fine-tune (Adam `lr=1e-4`, linear decay to 0, frozen hard `0/1` gates), supporting both standard CE and optional `--teacher_path` KD.
+
+
 
 

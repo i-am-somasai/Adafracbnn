@@ -20,6 +20,7 @@ import torchvision.transforms as transforms
 import torch.nn as nn
 import torch.optim as optim
 import utils.utils as util
+import utils.metrics as metrics_util
 
 import numpy as np
 import os, time, sys
@@ -54,6 +55,8 @@ parser.add_argument('--seed', type=int, default=None,
                     help='random seed for reproducibility')
 parser.add_argument('--max_batches', type=int, default=None,
                     help='cap batches per epoch (for smoke tests only)')
+parser.add_argument('--results_json', type=str, default=None,
+                    help='optional path to write final-epoch results JSON')
 
 args = parser.parse_args()
 
@@ -212,7 +215,7 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device,
 #----------------------------
 # Test accuracy
 #----------------------------
-def test_accuracy(testloader, net, device):
+def test_accuracy(testloader, net, device, return_total=False):
     """Evaluate model on test set"""
     correct = 0
     total = 0
@@ -229,6 +232,8 @@ def test_accuracy(testloader, net, device):
     
     accuracy = 100.0 * correct / total
     print(f'Accuracy on 10000 test images: {accuracy:.1f}%')
+    if return_total:
+        return accuracy, total
     return accuracy
 
 #----------------------------
@@ -310,7 +315,7 @@ def main():
         print(f"Resumed teacher state: epoch={start_epoch}, best_acc={init_best_acc:.2f}%")
 
     # Train the model
-    final_acc = train_model(trainloader, testloader, net, 
+    best_acc = train_model(trainloader, testloader, net, 
                            optimizer, scheduler, device,
                            start_epoch=start_epoch, init_best_acc=init_best_acc)
     
@@ -318,7 +323,17 @@ def main():
     print("\n" + "="*80)
     print("Final Evaluation")
     print("="*80)
-    test_accuracy(testloader, net, device)
+    final_acc, n_eval = test_accuracy(testloader, net, device, return_total=True)
+
+    if args.results_json or args.save:
+        out_json = args.results_json or os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), 'results', f'results_{args.model_name}.json'
+        )
+        payload = metrics_util.build_results_payload(
+            args.model_name, final_acc, best_acc, n_eval, args, net,
+            update_sparsity=None, repo_dir=os.path.dirname(os.path.abspath(__file__))
+        )
+        metrics_util.write_results_json(out_json, payload)
     
     # Save instructions
     if args.save:

@@ -10,6 +10,7 @@ import torch.nn as nn
 import torch.optim as optim
 import utils.utils as util
 import utils.quantization as q
+import utils.metrics as metrics_util
 
 import numpy as np
 import os, time, sys
@@ -59,6 +60,8 @@ parser.add_argument('--entropy_weight', '-ew', type=float, default=0.05,
                     help='weight for tempered gate entropy regularization (default: 0.05)')
 parser.add_argument('--gate_lr', '-glr', type=float, default=0.02,
                     help='learning rate for adaptive gate_logits with weight_decay=0 (default: 0.02)')
+parser.add_argument('--results_json', type=str, default=None,
+                    help='optional path to write final-epoch results JSON')
 parser.add_argument('--pg_kd', action='store_true',
                     help='enable PG-only feature KD on upgraded channels')
 parser.add_argument('--pg_kd_weight', type=float, default=0.5,
@@ -394,12 +397,13 @@ def train_model(trainloader, testloader, net,
                 util.save_states(states, save_folder, suffix=suffix)
 
     print('Finished Training')
+    return best_acc
 
 
 #----------------------------
 # Test accuracy.
 #----------------------------
-def test_accu(testloader, net, device):
+def test_accu(testloader, net, device, return_total=False):
     correct = 0
     total = 0
     # switch the model to the evaluation mode
@@ -416,6 +420,8 @@ def test_accu(testloader, net, device):
 
     accuracy = 100.0 * correct / total
     print('Accuracy of the network on the 10000 test images: %.1f %%' % accuracy)
+    if return_total:
+        return accuracy, total
     return accuracy
 
 
@@ -455,6 +461,7 @@ def sparsity(testloader, net, device):
 
     sparsity_pct = 100.0 - (total_high / total_out) * 100.0 if total_out > 0 else 0.0
     print('Sparsity of the update phase: %.1f %%' % sparsity_pct)
+    return sparsity_pct
 
 
 #----------------------------
@@ -616,10 +623,20 @@ def main():
             last_epoch=args.last_epoch)
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start finetuning from epoch {}.".format(start_epoch + 1))
-        train_model(trainloader, testloader, net,
-                    optimizer, scheduler, start_epoch, device, teacher_net,
-                    init_best_acc=init_best_acc)
-        test_accu(testloader, net, device)
+        best_acc = train_model(trainloader, testloader, net,
+                               optimizer, scheduler, start_epoch, device, teacher_net,
+                               init_best_acc=init_best_acc)
+        final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
+        upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
+        if args.results_json or args.save:
+            out_json = args.results_json or os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'results', f'results_{_ARCH}-finetune.json'
+            )
+            payload = metrics_util.build_results_payload(
+                _ARCH + '-finetune', final_acc, best_acc, n_eval, args, net,
+                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__))
+            )
+            metrics_util.write_results_json(out_json, payload)
 
     #-----------------
     # Train
@@ -645,13 +662,24 @@ def main():
 
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start training from epoch {}.".format(start_epoch + 1))
-        train_model(trainloader, testloader, net,
-                    optimizer, scheduler, start_epoch, device, teacher_net,
-                    init_best_acc=init_best_acc)
-        final_acc = test_accu(testloader, net, device)
-        
+        best_acc = train_model(trainloader, testloader, net,
+                               optimizer, scheduler, start_epoch, device, teacher_net,
+                               init_best_acc=init_best_acc)
+        final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
+        upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
+
         # Analyze adaptive PG metrics
         analyze_adaptive_pg_metrics(net, testloader, device)
+
+        if args.results_json or args.save:
+            out_json = args.results_json or os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'results', f'results_{_ARCH}.json'
+            )
+            payload = metrics_util.build_results_payload(
+                _ARCH, final_acc, best_acc, n_eval, args, net,
+                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__))
+            )
+            metrics_util.write_results_json(out_json, payload)
 
 
 if __name__ == "__main__":
