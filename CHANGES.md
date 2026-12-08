@@ -17,4 +17,17 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `cifar10.py`: Saved final-epoch weights (`model_<suffix>.pt`) and full resumable checkpoints (`states_<suffix>.pt` with `epoch`, `model_state_dict`, `optimizer`, `scheduler`, `best_acc`) every 10 epochs and on the final epoch (replacing best-only saving). Updated `-r / --resume` to restore `epoch`, `optimizer`, `scheduler`, and `best_acc` when resuming from a checkpoint dict while remaining compatible with raw `state_dict` files.
 - `train_teacher.py`: Same 10-epoch + final-epoch saving of final weights (`model_<name>.pt`) and resumable `states_<name>.pt`, and full state restoration in `-r / --resume`.
 
+## Commit 5: Adaptive PG Gate Learning Fix
+### Diagnosis of Why Gate Logits Stayed Near 0
+1. **Target-blind, underweighted, untempered sparsity loss**: In Commit 1, `PGBinaryConv2d.get_sparsity_loss()` returned `torch.mean(torch.sigmoid(self.gate_logits))` (ignoring `target_sparsity = 0.15` and omitting `/ self.temperature`). `ResNet.get_sparsity_loss()` averaged these 18 layer means (underweighting 64-channel `layer3` layers 4x vs `layer1`), and `cifar10.py` scaled it by `0.01`, leaving `layer3` per-channel gradients at `~2e-6`.
+2. **Temperature mismatch & epoch-0 jump**: `forward()` divided `gate_logits` by `temperature` (annealing `5.0 -> 1.0`, which attenuates STE task gradients by `1/T`), while `get_sparsity_loss()`, `get_entropy_loss()`, `get_gate_stats()`, and `get_hard_gates()` omitted `/ T`. Also `set_temperature` ran at the *end* of each epoch, so epoch 0 ran at `T=1.0` and jumped to `T=5.0` in epoch 1.
+3. **Coupled weight decay & low shared LR**: `gate_logits` shared `lr=1e-3` (decaying to `0`) and `weight_decay=1e-5` with weights, pulling `gate_logits` back toward `0` (`sigmoid = 0.5`).
+4. **Uniform soft-gate trap**: A naive `(mean(g) - 0.15)^2` penalty on soft gates can be minimized by all channels sitting at `g_i = 0.15` (`z ≈ -1.735`), which produces `0%` hard 2-bit channels (`g > 0.5`).
+
+### Changes Made
+- `utils/quantization.py`: Added `_tempered_gates()` and `_ste_gates()` so `forward()`, `get_sparsity_loss()`, `get_entropy_loss()`, `get_gate_stats()`, and `get_hard_gates()` all operate on the same tempered `sigmoid(gate_logits / temperature)`. Clamped entropy probabilities to `[1e-6, 1 - 1e-6]` for numerical stability and added logit/undecided/channel-count fields to `get_gate_stats()`.
+- `model/fracbnn_cifar10.py`: Replaced the unweighted mean of layer means in `ResNet.get_sparsity_loss()` and `ResNet.get_entropy_loss()` with **global, channel-weighted** objectives over all 672 gates (`sum / 672`). The budget term `(mean(gates_ste) - target_sparsity)^2` uses STE gates (hard 0/1 forward fraction, soft gradient), eliminating the uniform `g = 0.15` trap while letting layers allocate 2-bit channels unevenly as learned gating requires (in contrast to `scripts/finalize_budget.py`, which uses per-layer top-k only as a safe uniform fallback).
+- `cifar10.py`: Added `--gate_lr` (`-glr`, default `0.02`) and `build_optimizer()` putting `gate_logits` in a separate Adam param group with `weight_decay=0.0`; updated defaults `--sparsity_weight 1.0` and `--entropy_weight 0.05`; moved `set_temperature()` to the **start** of each epoch so epoch 0 starts at `T=5.0` and anneals linearly to `T=1.0`; added `unwrap_model()` for `DataParallel` safety.
+
+
 

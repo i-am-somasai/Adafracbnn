@@ -47,16 +47,18 @@ parser.add_argument('--data_dir', '-d', type=str, default='/tmp/cifar10_data',
 parser.add_argument('--which_gpus', '-gpu', type=str, default='0', help='which gpus to use')
 parser.add_argument('--target_sparsity', '-ts', type=float, default=0.15,
                     help='target sparsity for adaptive PG (0.1-0.2)')
-parser.add_argument('--sparsity_weight', '-sw', type=float, default=0.01,
-                    help='weight for sparsity regularization loss')
+parser.add_argument('--sparsity_weight', '-sw', type=float, default=1.0,
+                    help='weight for global STE budget regularization loss (default: 1.0)')
 parser.add_argument('--kd_temperature', '-temp', type=float, default=4.0,
                     help='temperature for knowledge distillation')
 parser.add_argument('--kd_alpha', '-alpha', type=float, default=0.7,
                     help='alpha for knowledge distillation loss weighting')
 parser.add_argument('--teacher_path', '-tp', type=str, default=None,
                     help='path to pretrained teacher model')
-parser.add_argument('--entropy_weight', '-ew', type=float, default=0.0,
-                    help='weight for gate entropy regularization (encourage 0/1 gates)')
+parser.add_argument('--entropy_weight', '-ew', type=float, default=0.05,
+                    help='weight for tempered gate entropy regularization (default: 0.05)')
+parser.add_argument('--gate_lr', '-glr', type=float, default=0.02,
+                    help='learning rate for adaptive gate_logits with weight_decay=0 (default: 0.02)')
 parser.add_argument('--pg_kd', action='store_true',
                     help='enable PG-only feature KD on upgraded channels')
 parser.add_argument('--pg_kd_weight', type=float, default=0.5,
@@ -153,6 +155,26 @@ def generate_teacher_model():
 #----------------------------
 # Train the network.
 #----------------------------
+def unwrap_model(net):
+    return net.module if isinstance(net, nn.DataParallel) else net
+
+
+def build_optimizer(net, base_lr, weight_decay, gate_lr):
+    gate_params = []
+    other_params = []
+    for name, param in net.named_parameters():
+        if not param.requires_grad:
+            continue
+        if 'gate_logits' in name:
+            gate_params.append(param)
+        else:
+            other_params.append(param)
+    param_groups = [{'params': other_params, 'lr': base_lr, 'weight_decay': weight_decay}]
+    if gate_params:
+        param_groups.append({'params': gate_params, 'lr': gate_lr, 'weight_decay': 0.0})
+    return optim.Adam(param_groups)
+
+
 def train_model(trainloader, testloader, net,
                 optimizer, scheduler, start_epoch, device, teacher_net=None,
                 init_best_acc=0.0):
@@ -208,7 +230,16 @@ def train_model(trainloader, testloader, net,
     best_acc = init_best_acc
     best_model = copy.deepcopy(net.state_dict())
 
+    base_net = unwrap_model(net)
+
     for epoch in range(start_epoch, args.num_epoch):  # loop over the dataset multiple times
+
+        # Set temperature at the start of the epoch (epoch 0 starts at T=5.0)
+        if 'adaptive-pg' in _ARCH and hasattr(base_net, 'set_temperature'):
+            denom = max(args.num_epoch - 1, 1)
+            temp = 5.0 - 4.0 * (epoch / denom)
+            temp = max(temp, 1.0)
+            base_net.set_temperature(temp)
 
         # set printing functions
         batch_time = util.AverageMeter('Time/batch', ':.2f')
@@ -223,7 +254,11 @@ def train_model(trainloader, testloader, net,
         # switch the model to the training mode
         net.train()
 
-        print('current learning rate = {}'.format(optimizer.param_groups[0]['lr']))
+        if len(optimizer.param_groups) > 1:
+            print('current learning rate = {} (gate_lr = {})'.format(
+                optimizer.param_groups[0]['lr'], optimizer.param_groups[1]['lr']))
+        else:
+            print('current learning rate = {}'.format(optimizer.param_groups[0]['lr']))
 
         # each epoch
         end = time.time()
@@ -264,13 +299,13 @@ def train_model(trainloader, testloader, net,
                                  torch.norm(param - args.gtarget))
                 
                 # Adaptive PG sparsity regularization
-                if 'adaptive-pg' in _ARCH and hasattr(net, 'get_sparsity_loss'):
-                    sparsity_loss = net.get_sparsity_loss()
+                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_sparsity_loss'):
+                    sparsity_loss = base_net.get_sparsity_loss()
                     loss += args.sparsity_weight * sparsity_loss
 
                 # Gate entropy regularizer (encourage crisper 0/1 gates)
-                if 'adaptive-pg' in _ARCH and hasattr(net, 'get_entropy_loss') and args.entropy_weight > 0.0:
-                    entropy_loss = net.get_entropy_loss()
+                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_entropy_loss') and args.entropy_weight > 0.0:
+                    entropy_loss = base_net.get_entropy_loss()
                     loss += args.entropy_weight * entropy_loss
 
                 # PG-only feature KD (feature MSE on upgraded channels only)
@@ -320,13 +355,6 @@ def train_model(trainloader, testloader, net,
 
         # update the learning rate
         scheduler.step()
-
-        # Temperature annealing for adaptive PG
-        if 'adaptive-pg' in _ARCH and hasattr(net, 'set_temperature'):
-            # Anneal temperature from 5.0 to 1.0 over training
-            temp = 5.0 - 4.0 * (epoch / args.num_epoch)
-            temp = max(temp, 1.0)
-            net.set_temperature(temp)
         
         # print test accuracy every few epochs
         if epoch % 1 == 0:
@@ -336,10 +364,12 @@ def train_model(trainloader, testloader, net,
                 sparsity(testloader, net, device)
             
             # Report adaptive PG gate statistics
-            if 'adaptive-pg' in _ARCH and hasattr(net, 'get_gate_statistics'):
-                gate_stats = net.get_gate_statistics()
+            if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_gate_statistics'):
+                gate_stats = base_net.get_gate_statistics()
                 if gate_stats:
-                    avg_active = np.mean([s['active_fraction'] for s in gate_stats])
+                    total_active = sum(s['active_fraction'] * s['num_channels'] for s in gate_stats)
+                    total_ch = sum(s['num_channels'] for s in gate_stats)
+                    avg_active = total_active / total_ch if total_ch > 0 else 0.0
                     print(f'Average 2-bit fraction: {avg_active:.3f} (target: {args.target_sparsity:.3f})')
             
             if epoch_acc >= best_acc:
@@ -446,7 +476,8 @@ def remove_placeholder(state_dict):
 #----------------------------
 def analyze_adaptive_pg_metrics(net, testloader, device):
     """Analyze and report metrics for Adaptive PG model"""
-    if not ('adaptive-pg' in _ARCH and hasattr(net, 'get_gate_statistics')):
+    base_net = unwrap_model(net)
+    if not ('adaptive-pg' in _ARCH and hasattr(base_net, 'get_gate_statistics')):
         return
     
     print("\n" + "="*50)
@@ -454,7 +485,7 @@ def analyze_adaptive_pg_metrics(net, testloader, device):
     print("="*50)
     
     # Gate statistics
-    gate_stats = net.get_gate_statistics()
+    gate_stats = base_net.get_gate_statistics()
     if gate_stats:
         print("\nGate Statistics per Layer:")
         total_active = 0
@@ -469,14 +500,7 @@ def analyze_adaptive_pg_metrics(net, testloader, device):
             print(f"  {layer_name}: 2-bit fraction={active_frac:.3f}, "
                   f"gate_mean={gate_mean:.3f}, gate_std={gate_std:.3f}")
             
-            # Estimate number of channels (rough approximation)
-            if 'conv1' in layer_name:
-                channels = 16 if 'layer1' in layer_name else (32 if 'layer2' in layer_name else 64)
-            elif 'conv2' in layer_name:
-                channels = 16 if 'layer1' in layer_name else (32 if 'layer2' in layer_name else 64)
-            else:
-                channels = 16  # fallback
-                
+            channels = stats['num_channels']
             total_active += active_frac * channels
             total_channels += channels
         
@@ -582,9 +606,7 @@ def main():
         print("num epochs = {}".format(args.num_epoch))
         initial_lr = args.init_lr
         print("init lr = {}".format(initial_lr))
-        optimizer = optim.Adam(net.parameters(),
-                               lr=initial_lr,
-                               weight_decay=0.)
+        optimizer = build_optimizer(net, initial_lr, 0.0, args.gate_lr)
         lr_decay_milestones = [100, 150, 200]
         print("milestones = {}".format(lr_decay_milestones))
         scheduler = optim.lr_scheduler.MultiStepLR(
@@ -608,9 +630,7 @@ def main():
         # Optimizer
         #-----------
         initial_lr = args.init_lr
-        optimizer = optim.Adam(net.parameters(),
-                               lr=initial_lr,
-                               weight_decay=args.weight_decay)
+        optimizer = build_optimizer(net, initial_lr, args.weight_decay, args.gate_lr)
 
         #-----------
         # Scheduler

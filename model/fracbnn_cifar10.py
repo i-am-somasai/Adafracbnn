@@ -126,24 +126,30 @@ class ResNet(nn.Module):
         return nn.Sequential(*layers)
     
     def get_sparsity_loss(self):
-        """Collect sparsity loss from all PG layers"""
-        total_loss = 0.0
-        count = 0
+        """Global channel-weighted STE budget loss across all adaptive PG gates."""
+        total_ste = 0.0
+        total_channels = 0
         for module in self.modules():
             if isinstance(module, q.PGBinaryConv2d) and module.adaptive_pg:
-                total_loss += module.get_sparsity_loss()
-                count += 1
-        return total_loss / count if count > 0 else 0.0
+                _, gates_ste = module._ste_gates()
+                total_ste = total_ste + gates_ste.sum()
+                total_channels += gates_ste.numel()
+        if total_channels == 0:
+            return 0.0
+        global_frac = total_ste / total_channels
+        return (global_frac - self.target_sparsity) ** 2
     
     def get_entropy_loss(self):
-        """Collect entropy loss from all adaptive PG layers"""
-        total_loss = 0.0
-        count = 0
+        """Global channel-weighted binary entropy loss on tempered gates."""
+        total_entropy = 0.0
+        total_channels = 0
         for module in self.modules():
             if isinstance(module, q.PGBinaryConv2d) and module.adaptive_pg:
-                total_loss += module.get_entropy_loss()
-                count += 1
-        return total_loss / count if count > 0 else 0.0
+                gates = torch.clamp(module._tempered_gates(), 1e-6, 1.0 - 1e-6)
+                entropy = -(gates * torch.log(gates) + (1.0 - gates) * torch.log(1.0 - gates))
+                total_entropy = total_entropy + entropy.sum()
+                total_channels += gates.numel()
+        return total_entropy / total_channels if total_channels > 0 else 0.0
     
     def set_temperature(self, temp):
         """Set temperature for all adaptive PG layers"""

@@ -216,6 +216,17 @@ class PGBinaryConv2d(nn.Conv2d):
         ''' number of output features computed at high precision '''
         self.num_high = torch.zeros(1)
 
+    def _tempered_gates(self):
+        """Return tempered gate probabilities used in forward and regularizers."""
+        return torch.sigmoid(self.gate_logits / self.temperature)
+
+    def _ste_gates(self):
+        """Return (soft_gates, gates_ste) matching the forward pass."""
+        gates = self._tempered_gates()
+        hard_gates = (gates > self.hard_threshold).float()
+        gates_ste = hard_gates.detach() + gates - gates.detach()
+        return gates, gates_ste
+
     def forward(self, input):
         ''' MSB convolution '''
         out_msb = F.conv2d(self.binarize(input),
@@ -225,11 +236,7 @@ class PGBinaryConv2d(nn.Conv2d):
         
         if self.adaptive_pg:
             # Adaptive PG: use learnable gates to determine which channels get 2-bit
-            gates = torch.sigmoid(self.gate_logits / self.temperature)  # [out_channels]
-            
-            # Straight-through estimator for hard threshold
-            hard_gates = (gates > self.hard_threshold).float()
-            gates_ste = hard_gates.detach() + gates - gates.detach()
+            _, gates_ste = self._ste_gates()  # [out_channels]
             
             # Expand gates to match output dimensions [1, out_channels, 1, 1]
             channel_mask = gates_ste.view(1, -1, 1, 1)
@@ -262,20 +269,17 @@ class PGBinaryConv2d(nn.Conv2d):
             return (1-mask) * out_msb + mask * out_full
     
     def get_sparsity_loss(self):
-        """Return L1 penalty on gate vector for sparsity regularization"""
+        """Return squared budget loss on STE gates toward target_sparsity."""
         if self.adaptive_pg:
-            gates = torch.sigmoid(self.gate_logits)
-            return torch.mean(gates)
+            _, gates_ste = self._ste_gates()
+            return (torch.mean(gates_ste) - self.target_sparsity) ** 2
         return 0.0
     
     def get_entropy_loss(self):
-        """Return mean binary entropy of gates to push decisions away from 0.5.
-        Minimizing this term encourages crisper 0/1 gates.
-        """
+        """Return mean binary entropy of tempered gates to push decisions away from 0.5."""
         if self.adaptive_pg:
-            gates = torch.sigmoid(self.gate_logits)
-            eps = 1e-8
-            entropy = -(gates * torch.log(gates + eps) + (1.0 - gates) * torch.log(1.0 - gates + eps))
+            gates = torch.clamp(self._tempered_gates(), 1e-6, 1.0 - 1e-6)
+            entropy = -(gates * torch.log(gates) + (1.0 - gates) * torch.log(1.0 - gates))
             return torch.mean(entropy)
         return 0.0
     
@@ -285,21 +289,29 @@ class PGBinaryConv2d(nn.Conv2d):
             self.temperature.fill_(temp)
     
     def get_gate_stats(self):
-        """Get statistics about gate activations"""
+        """Get statistics about tempered gate activations and logits."""
         if self.adaptive_pg:
-            gates = torch.sigmoid(self.gate_logits)
+            gates = self._tempered_gates()
+            logits = self.gate_logits
             active_fraction = (gates > self.hard_threshold).float().mean().item()
+            undecided_fraction = (torch.abs(gates - 0.5) < 0.1).float().mean().item()
             return {
                 'active_fraction': active_fraction,
                 'gate_mean': gates.mean().item(),
-                'gate_std': gates.std().item()
+                'gate_std': gates.std().item(),
+                'undecided_fraction': undecided_fraction,
+                'num_channels': int(logits.numel()),
+                'logit_mean': logits.mean().item(),
+                'logit_std': logits.std().item(),
+                'logit_min': logits.min().item(),
+                'logit_max': logits.max().item(),
             }
         return {}
 
     def get_hard_gates(self):
-        """Return hard 0/1 gates per output channel based on current logits."""
+        """Return hard 0/1 gates per output channel based on current tempered logits."""
         if self.adaptive_pg:
-            gates = torch.sigmoid(self.gate_logits)
+            gates = self._tempered_gates()
             return (gates > self.hard_threshold).float()
         return None
 
