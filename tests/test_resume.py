@@ -27,7 +27,8 @@ def test_cifar10_resume_restores_epoch_optimizer_and_lr(tmp_path):
         # Phase 1: train 2 epochs and save checkpoint
         res1 = _run_script(
             "cifar10.py",
-            ["-id", "1", "-e", "2", "-b", "32", "--max_batches", "3", "--seed", "11", "-s"],
+            ["-id", "1", "-e", "2", "-b", "32", "--max_batches", "3", "--seed", "11",
+             "--results_json", str(tmp_path / "res1.json"), "-s"],
             tmp_path,
         )
         assert os.path.exists(ckpt_path)
@@ -46,7 +47,8 @@ def test_cifar10_resume_restores_epoch_optimizer_and_lr(tmp_path):
         # Let's check LR continuity using a fresh 4-epoch schedule:
         res2 = _run_script(
             "cifar10.py",
-            ["-id", "1", "-e", "4", "-b", "32", "--max_batches", "3", "--seed", "11", "-r", ckpt_path, "-s"],
+            ["-id", "1", "-e", "4", "-b", "32", "--max_batches", "3", "--seed", "11",
+             "--results_json", str(tmp_path / "res2.json"), "-r", ckpt_path, "-s"],
             tmp_path,
         )
         assert "Start training from epoch 3." in res2.stdout
@@ -79,7 +81,8 @@ def test_teacher_resume_restores_epoch_optimizer_and_lr(tmp_path):
     try:
         _run_script(
             "train_teacher.py",
-            ["-e", "2", "-b", "32", "--max_batches", "3", "--seed", "5", "-n", model_name, "-s"],
+            ["-e", "2", "-b", "32", "--max_batches", "3", "--seed", "5", "-n", model_name,
+             "--results_json", str(tmp_path / "t1.json"), "-s"],
             tmp_path,
         )
         assert os.path.exists(ckpt_path)
@@ -90,7 +93,8 @@ def test_teacher_resume_restores_epoch_optimizer_and_lr(tmp_path):
 
         res2 = _run_script(
             "train_teacher.py",
-            ["-e", "4", "-b", "32", "--max_batches", "3", "--seed", "5", "-n", model_name, "-r", ckpt_path, "-s"],
+            ["-e", "4", "-b", "32", "--max_batches", "3", "--seed", "5", "-n", model_name,
+             "--results_json", str(tmp_path / "t2.json"), "-r", ckpt_path, "-s"],
             tmp_path,
         )
         assert "Resumed teacher state: epoch=2" in res2.stdout

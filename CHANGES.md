@@ -34,6 +34,12 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `cifar10.py`, `train_teacher.py`: Added `--results_json` and wrote the final-epoch results JSON whenever `--results_json` or `--save` is used.
 - `scripts/finalize_budget.py`: Implemented fallback top-k per-layer budget enforcement (rounding `target_sparsity * C_out` per layer) followed by a 30-epoch fine-tune (Adam `lr=1e-4`, linear decay to 0, frozen hard `0/1` gates), supporting both standard CE and optional `--teacher_path` KD.
 
+## Commit 7: Runner Wrappers, `kaggle_run.ipynb`, and Documentation
+- `scripts/_common.py`, `scripts/run_teacher.py`, `scripts/run_adaptive_pg.py`, `scripts/run_adaptive_pg_kd.py`: Added thin wrappers with precondition checks (CUDA guard for full runs, writable paths, teacher existence), automatic resume from incomplete checkpoints, log teeing, results JSON copying, and `GATE CHECK: PASS/FAIL` reporting.
+- `kaggle_run.ipynb`: Added single-parameterized Kaggle notebook (`STAGE`, `SEED`, `TEACHER_PATH`, `DRY_RUN`) with repo cloning, pinned dependency installation, fail-fast `pytest`, strict single-match teacher discovery, 1-epoch `--max_batches 20` KD pre-flight check, and output zipping.
+- `README.md`, `tests/test_runners.py`, `.github/workflows/ci.yml`: Added full Kaggle workflow documentation, wrapper unit tests, and `utils/metrics.py` lint coverage in CI.
+
+
 
 
 

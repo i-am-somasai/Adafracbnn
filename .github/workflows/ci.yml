@@ -24,7 +24,7 @@ jobs:
       - name: Compile and lint Python files
         run: |
           python -m py_compile $(git ls-files '*.py')
-          pyflakes utils/utils.py tests/*.py $(git ls-files 'scripts/*.py')
+          pyflakes utils/utils.py utils/metrics.py tests/*.py $(git ls-files 'scripts/*.py')
           echo "Pre-existing upstream pyflakes diagnostics (for visibility):"
           pyflakes cifar10.py train_teacher.py model/fracbnn_cifar10.py utils/quantization.py || true
       - name: Run pytest
@@ -52,7 +52,7 @@ jobs:
       - name: Compile and lint Python files
         run: |
           python -m py_compile $(git ls-files '*.py')
-          pyflakes utils/utils.py tests/*.py $(git ls-files 'scripts/*.py')
+          pyflakes utils/utils.py utils/metrics.py tests/*.py $(git ls-files 'scripts/*.py')
           echo "Pre-existing upstream pyflakes diagnostics (for visibility):"
           pyflakes cifar10.py train_teacher.py model/fracbnn_cifar10.py utils/quantization.py || true
       - name: Run pytest
