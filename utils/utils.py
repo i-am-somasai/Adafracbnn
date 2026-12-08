@@ -3,9 +3,31 @@ from __future__ import division
 from __future__ import print_function
 
 import os
+import random
 import torch
 import numpy as np
 from PIL import Image
+
+
+def set_seed(seed):
+    """Set random seeds across python, numpy, and torch (CPU/CUDA)."""
+    if seed is None:
+        return
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def seed_worker(worker_id):
+    """Seed DataLoader workers deterministically from torch's initial seed."""
+    worker_seed = torch.initial_seed() % 2**32
+    np.random.seed(worker_seed)
+    random.seed(worker_seed)
 
 class AverageMeter(object):
     """Computes and stores the average and current value"""

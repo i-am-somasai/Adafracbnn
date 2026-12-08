@@ -61,6 +61,10 @@ parser.add_argument('--pg_kd', action='store_true',
                     help='enable PG-only feature KD on upgraded channels')
 parser.add_argument('--pg_kd_weight', type=float, default=0.5,
                     help='weight for PG-only feature KD loss (feature MSE)')
+parser.add_argument('--seed', type=int, default=None,
+                    help='random seed for reproducibility')
+parser.add_argument('--max_batches', type=int, default=None,
+                    help='cap batches per epoch (for smoke tests only)')
 
 args = parser.parse_args()
 
@@ -99,11 +103,19 @@ def load_cifar10():
     transform_test = transforms.Compose(transform_test_list)
 
     # pin_memory=True makes transferring data from host to GPU faster
+    loader_kwargs = {}
+    if args.seed is not None:
+        g = torch.Generator()
+        g.manual_seed(args.seed)
+        loader_kwargs['generator'] = g
+        loader_kwargs['worker_init_fn'] = util.seed_worker
+
     trainset = torchvision.datasets.CIFAR10(root=args.data_dir, train=True,
                                             download=True, transform=transform_train)
     trainloader = torch.utils.data.DataLoader(trainset, batch_size=args.batch_size,
                                               shuffle=True, num_workers=2,
-                                              pin_memory=True, drop_last=drop_last)
+                                              pin_memory=True, drop_last=drop_last,
+                                              **loader_kwargs)
 
     testset = torchvision.datasets.CIFAR10(root=args.data_dir, train=False,
                                            download=True, transform=transform_test)
@@ -122,11 +134,12 @@ def load_cifar10():
 #----------------------------
 def generate_model(model_arch):
     import model.fracbnn_cifar10 as m
-    
+    num_gpus = max(1, torch.cuda.device_count())
+
     if 'binput-pg' == model_arch:
-        return m.resnet20(batch_size=args.batch_size, num_gpus=torch.cuda.device_count())
+        return m.resnet20(batch_size=args.batch_size, num_gpus=num_gpus)
     elif 'adaptive-pg' in model_arch:
-        return m.resnet20(batch_size=args.batch_size, num_gpus=torch.cuda.device_count(),
+        return m.resnet20(batch_size=args.batch_size, num_gpus=num_gpus,
                          adaptive_pg=True, target_sparsity=args.target_sparsity)
     else:
         raise NotImplementedError("Model architecture is not supported.")
@@ -214,6 +227,8 @@ def train_model(trainloader, testloader, net,
         # each epoch
         end = time.time()
         for i, data in enumerate(trainloader, 0):
+            if args.max_batches is not None and i >= args.max_batches:
+                break
             # get the inputs; data is a list of [inputs, labels]
             inputs, labels = data[0].to(device), data[1].to(device)
 
@@ -299,6 +314,9 @@ def train_model(trainloader, testloader, net,
                 # print statistics every 100 mini-batches each epoch
                 progress.display(i)  # i = batch id in the epoch
 
+        print('Epoch [{}] Train Loss: {:.6f}, Train Acc: {:.2f}%'.format(
+            epoch + 1, losses.avg, top1.avg))
+
         # update the learning rate
         scheduler.step()
 
@@ -354,7 +372,9 @@ def test_accu(testloader, net, device):
     # switch the model to the evaluation mode
     net.eval()
     with torch.no_grad():
-        for data in testloader:
+        for i, data in enumerate(testloader):
+            if args.max_batches is not None and i >= args.max_batches:
+                break
             images, labels = data[0].to(device), data[1].to(device)
             outputs = net(images)
             _, predicted = torch.max(outputs.data, 1)
@@ -389,7 +409,9 @@ def sparsity(testloader, net, device):
     total_out = 0.0
     total_high = 0.0
     with torch.no_grad():
-        for data in testloader:
+        for i, data in enumerate(testloader):
+            if args.max_batches is not None and i >= args.max_batches:
+                break
             images, labels = data[0].to(device), data[1].to(device)
             _ = net(images)  # forward to populate counters
             outs, highs = collect_pg_counters()
@@ -471,6 +493,7 @@ def analyze_adaptive_pg_metrics(net, testloader, device):
 # Main function.
 #----------------------------
 def main():
+    util.set_seed(args.seed)
     os.environ["CUDA_VISIBLE_DEVICES"] = args.which_gpus
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     print("Available GPUs: {}".format(torch.cuda.device_count()))

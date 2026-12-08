@@ -50,6 +50,10 @@ parser.add_argument('--which_gpus', '-gpu', type=str, default='0',
                     help='which gpus to use')
 parser.add_argument('--model_name', '-n', type=str, default='teacher',
                     help='model name for saving (default: teacher)')
+parser.add_argument('--seed', type=int, default=None,
+                    help='random seed for reproducibility')
+parser.add_argument('--max_batches', type=int, default=None,
+                    help='cap batches per epoch (for smoke tests only)')
 
 args = parser.parse_args()
 
@@ -73,11 +77,19 @@ def load_cifar10():
         normalize,
     ])
     
+    loader_kwargs = {}
+    if args.seed is not None:
+        g = torch.Generator()
+        g.manual_seed(args.seed)
+        loader_kwargs['generator'] = g
+        loader_kwargs['worker_init_fn'] = util.seed_worker
+
     trainset = torchvision.datasets.CIFAR10(root=args.data_dir, train=True,
                                             download=True, transform=transform_train)
     trainloader = torch.utils.data.DataLoader(trainset, batch_size=args.batch_size,
                                               shuffle=True, num_workers=2,
-                                              pin_memory=True)
+                                              pin_memory=True,
+                                              **loader_kwargs)
     
     testset = torchvision.datasets.CIFAR10(root=args.data_dir, train=False,
                                            download=True, transform=transform_test)
@@ -135,6 +147,8 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device):
         
         end = time.time()
         for i, data in enumerate(trainloader, 0):
+            if args.max_batches is not None and i >= args.max_batches:
+                break
             inputs, labels = data[0].to(device), data[1].to(device)
             
             optimizer.zero_grad()
@@ -157,6 +171,8 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device):
             
             if i % 100 == 99:
                 progress.display(i)
+        
+        print(f'Epoch [{epoch + 1}] Train Loss: {losses.avg:.6f}, Train Acc: {top1.avg:.2f}%')
         
         # Update learning rate
         scheduler.step()
@@ -193,7 +209,9 @@ def test_accuracy(testloader, net, device):
     total = 0
     net.eval()
     with torch.no_grad():
-        for data in testloader:
+        for i, data in enumerate(testloader):
+            if args.max_batches is not None and i >= args.max_batches:
+                break
             images, labels = data[0].to(device), data[1].to(device)
             outputs = net(images)
             _, predicted = torch.max(outputs.data, 1)
@@ -208,6 +226,7 @@ def test_accuracy(testloader, net, device):
 # Main function
 #----------------------------
 def main():
+    util.set_seed(args.seed)
     # Set device
     os.environ["CUDA_VISIBLE_DEVICES"] = args.which_gpus
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")

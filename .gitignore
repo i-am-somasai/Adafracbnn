@@ -1,0 +1,21 @@
+# Virtual environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Datasets and training outputs
+data/
+cifar10_data/
+save_CIFAR10_model/
+save_teacher_model/
+results/
+checkpoints/
+
+# Model weights, binaries, archives, logs
+*.pt
+*.pth
+*.bin
+*.h
+*.zip
+*.log
