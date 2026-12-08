@@ -49,6 +49,10 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `tests/test_runners.py`: Monkeypatched `scripts._common.torch.cuda.is_available` to `False` in `test_cpu_guard_refuses_250_epochs_without_allow_cpu` (fixing fail-fast failure on Kaggle GPU machines) and added `test_cpu_guard_allows_250_epochs_when_cuda_available` mocking `True`.
 - `.github/workflows/ci.yml`: Added comment noting that CI runners are CPU-only.
 
+## Commit 10: Local CIFAR-10 Dataset Reuse in `kaggle_run.ipynb`
+- `kaggle_run.ipynb`: Added automatic lookup in `/kaggle/input`, `/kaggle/working`, and `os.getcwd()` for an existing `cifar-10-batches-py` directory (symlinked into `DATA_DIR`) or `cifar-10-python.tar.gz` / `*cifar*10*.zip` archive (extracted into `DATA_DIR`) before training stages, avoiding redundant downloads when the dataset is uploaded locally.
+
+
 
 
 
