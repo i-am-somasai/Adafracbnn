@@ -29,6 +29,29 @@ def seed_worker(worker_id):
     np.random.seed(worker_seed)
     random.seed(worker_seed)
 
+
+def extract_model_state_dict(loaded, is_data_parallel=False):
+    """Unwrap checkpoint dict if needed and normalize DataParallel 'module.' prefixes."""
+    if isinstance(loaded, dict):
+        if 'model_state_dict' in loaded:
+            state_dict = loaded['model_state_dict']
+        elif 'state_dict' in loaded:
+            state_dict = loaded['state_dict']
+        else:
+            state_dict = loaded
+    else:
+        state_dict = loaded
+
+    if not isinstance(state_dict, dict):
+        return state_dict
+
+    has_module = any(k.startswith('module.') for k in state_dict.keys())
+    if has_module and not is_data_parallel:
+        return {k[len('module.'):] if k.startswith('module.') else k: v for k, v in state_dict.items()}
+    if not has_module and is_data_parallel:
+        return {f'module.{k}': v for k, v in state_dict.items()}
+    return state_dict
+
 class AverageMeter(object):
     """Computes and stores the average and current value"""
     def __init__(self, name, fmt=':f'):

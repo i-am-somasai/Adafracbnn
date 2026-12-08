@@ -7,3 +7,9 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `cifar10.py`: Added `--seed` and `--max_batches` CLI flags; applied `util.set_seed(args.seed)` at the start of `main()`, seeded `trainloader` generator/workers when `--seed` is set, clamped `num_gpus = max(1, torch.cuda.device_count())` in `generate_model` so CPU execution does not divide by zero, capped train/eval loops with `--max_batches`, and printed per-epoch summary `Train Loss` / `Train Acc`.
 - `train_teacher.py`: Added `--seed` and `--max_batches` CLI flags, DataLoader seeding, `--max_batches` loop caps, and per-epoch summary print to match `cifar10.py`.
 - `.github/workflows/ci.yml`, `requirements.txt`, `.gitignore`, `tests/`: Added CPU CI (required `torch==2.2.0`, informational latest CPU torch) and reproducibility tests.
+
+## Commit 3: Strict Teacher Validation and `weights_only=False` Compatibility
+- `cifar10.py`: Replaced the silent random-teacher fallback in `-id 2` (`adaptive-pg-kd`) with a `FileNotFoundError` when `--teacher_path` is missing/nonexistent and `load_state_dict(..., strict=True)` so mismatched teacher checkpoints fail fast instead of silently training with random teacher weights. Added explicit `map_location='cpu', weights_only=False` to `torch.load` for PyTorch 2.6+ compatibility.
+- `train_teacher.py`: Added explicit `map_location='cpu', weights_only=False` to `torch.load` and unwrapped `DataParallel` prefixes cleanly.
+- `utils/utils.py`: Added `extract_model_state_dict()` to safely unwrap checkpoint dicts and normalize `module.` prefixes across single/multi-GPU runs.
+

@@ -511,19 +511,19 @@ def main():
     teacher_net = None
     if 'kd' in _ARCH:
         print("Loading teacher model for knowledge distillation...")
+        if not args.teacher_path or not os.path.exists(args.teacher_path):
+            raise FileNotFoundError(
+                f"Pretrained teacher required for '{_ARCH}', but --teacher_path "
+                f"'{args.teacher_path}' is missing or does not exist. "
+                "Train the teacher first with train_teacher.py and pass -tp <path>."
+            )
         teacher_net = generate_teacher_model()
-        if args.teacher_path and os.path.exists(args.teacher_path):
-            print(f"Loading pretrained teacher from {args.teacher_path}")
-            teacher_state = torch.load(args.teacher_path)
-            teacher_net.load_state_dict(teacher_state, strict=False)
-            print("✓ Successfully loaded pretrained teacher weights")
-        else:
-            print("="*60)
-            print("⚠️  WARNING: No pretrained teacher provided!")
-            print("   Using randomly initialized teacher for KD.")
-            print("   For best results, pretrain a teacher model first or use --teacher_path")
-            print("="*60)
-        
+        print(f"Loading pretrained teacher from {args.teacher_path}")
+        loaded_teacher = torch.load(args.teacher_path, map_location='cpu', weights_only=False)
+        teacher_state = util.extract_model_state_dict(loaded_teacher, is_data_parallel=False)
+        teacher_net.load_state_dict(teacher_state, strict=True)
+        print("✓ Successfully loaded pretrained teacher weights (strict=True)")
+
         if torch.cuda.device_count() > 1:
             teacher_net = nn.DataParallel(teacher_net)
         teacher_net.to(device)
@@ -535,7 +535,10 @@ def main():
         model_path = args.resume
         if os.path.exists(model_path):
             print("@ Load trained model from {}.".format(model_path))
-            state_dict = torch.load(model_path)
+            state_dict = torch.load(model_path, map_location='cpu', weights_only=False)
+            state_dict = util.extract_model_state_dict(
+                state_dict, is_data_parallel=isinstance(net, nn.DataParallel)
+            )
             state_dict = remove_placeholder(state_dict)
             net.load_state_dict(state_dict, strict=False)
         else:

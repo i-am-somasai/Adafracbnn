@@ -253,7 +253,10 @@ def main():
         model_path = args.resume
         if os.path.exists(model_path):
             print(f"Loading model from {model_path}")
-            state_dict = torch.load(model_path)
+            loaded = torch.load(model_path, map_location='cpu', weights_only=False)
+            state_dict = util.extract_model_state_dict(
+                loaded, is_data_parallel=isinstance(net, nn.DataParallel)
+            )
             net.load_state_dict(state_dict, strict=False)
         else:
             raise ValueError(f"Model not found at {model_path}")
