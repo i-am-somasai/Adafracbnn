@@ -113,11 +113,12 @@ def generate_teacher_model():
 #----------------------------
 # Train the teacher model
 #----------------------------
-def train_model(trainloader, testloader, net, optimizer, scheduler, device):
+def train_model(trainloader, testloader, net, optimizer, scheduler, device,
+                start_epoch=0, init_best_acc=0.0):
     """Train the full precision teacher model"""
     criterion = nn.CrossEntropyLoss()
     
-    best_acc = 0.0
+    best_acc = init_best_acc
     best_model = copy.deepcopy(net.state_dict())
     
     print("\n" + "="*80)
@@ -130,7 +131,7 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device):
     print(f"Weight Decay: {args.weight_decay}")
     print("="*80 + "\n")
     
-    for epoch in range(args.num_epoch):
+    for epoch in range(start_epoch, args.num_epoch):
         # Training phase
         net.train()
         
@@ -185,11 +186,19 @@ def train_model(trainloader, testloader, net, optimizer, scheduler, device):
             if epoch_acc >= best_acc:
                 best_acc = epoch_acc
                 best_model = copy.deepcopy(net.state_dict())
-                
-                if args.save:
-                    this_file_path = os.path.dirname(os.path.abspath(__file__))
-                    save_folder = os.path.join(this_file_path, 'save_teacher_model')
-                    util.save_models(best_model, save_folder, suffix=args.model_name)
+
+            if args.save and ((epoch + 1) % 10 == 0 or (epoch + 1) == args.num_epoch):
+                this_file_path = os.path.dirname(os.path.abspath(__file__))
+                save_folder = os.path.join(this_file_path, 'save_teacher_model')
+                util.save_models(net.state_dict(), save_folder, suffix=args.model_name)
+                states = {
+                    'epoch': epoch + 1,
+                    'model_state_dict': net.state_dict(),
+                    'optimizer': optimizer.state_dict(),
+                    'scheduler': scheduler.state_dict(),
+                    'best_acc': best_acc,
+                }
+                util.save_states(states, save_folder, suffix=args.model_name)
             
             print(f"Best test accuracy so far: {best_acc:.1f}%")
     
@@ -249,13 +258,14 @@ def main():
     print(f"Trainable parameters: {trainable_params:,}")
     
     # Load checkpoint if resuming
+    resume_ckpt = None
     if args.resume is not None:
         model_path = args.resume
         if os.path.exists(model_path):
             print(f"Loading model from {model_path}")
-            loaded = torch.load(model_path, map_location='cpu', weights_only=False)
+            resume_ckpt = torch.load(model_path, map_location='cpu', weights_only=False)
             state_dict = util.extract_model_state_dict(
-                loaded, is_data_parallel=isinstance(net, nn.DataParallel)
+                resume_ckpt, is_data_parallel=isinstance(net, nn.DataParallel)
             )
             net.load_state_dict(state_dict, strict=False)
         else:
@@ -289,9 +299,20 @@ def main():
                                                milestones=milestones,
                                                gamma=0.1)
     
+    start_epoch = 0
+    init_best_acc = 0.0
+    if isinstance(resume_ckpt, dict) and 'optimizer' in resume_ckpt:
+        optimizer.load_state_dict(resume_ckpt['optimizer'])
+        if 'scheduler' in resume_ckpt:
+            scheduler.load_state_dict(resume_ckpt['scheduler'])
+        start_epoch = int(resume_ckpt.get('epoch', 0))
+        init_best_acc = float(resume_ckpt.get('best_acc', 0.0))
+        print(f"Resumed teacher state: epoch={start_epoch}, best_acc={init_best_acc:.2f}%")
+
     # Train the model
     final_acc = train_model(trainloader, testloader, net, 
-                           optimizer, scheduler, device)
+                           optimizer, scheduler, device,
+                           start_epoch=start_epoch, init_best_acc=init_best_acc)
     
     # Final evaluation
     print("\n" + "="*80)

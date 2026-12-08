@@ -154,7 +154,8 @@ def generate_teacher_model():
 # Train the network.
 #----------------------------
 def train_model(trainloader, testloader, net,
-                optimizer, scheduler, start_epoch, device, teacher_net=None):
+                optimizer, scheduler, start_epoch, device, teacher_net=None,
+                init_best_acc=0.0):
     # define the loss function
     criterion = (nn.CrossEntropyLoss().cuda()
                  if torch.cuda.is_available() else nn.CrossEntropyLoss())
@@ -204,7 +205,7 @@ def train_model(trainloader, testloader, net,
         register_pg_feature_hooks(teacher_net, is_teacher=True)
         print("Enabled PG-only feature KD with hooks on adaptive PG layers.")
 
-    best_acc = 0.0
+    best_acc = init_best_acc
     best_model = copy.deepcopy(net.state_dict())
 
     for epoch in range(start_epoch, args.num_epoch):  # loop over the dataset multiple times
@@ -346,19 +347,21 @@ def train_model(trainloader, testloader, net,
                 best_model = copy.deepcopy(net.state_dict())
             print("The best test accuracy so far: {:.1f}".format(best_acc))
 
-            # save the model if required
-            if args.save:
-                print("Saving the trained model and states.")
+            # save final-epoch model and resumable states every 10 epochs and at the final epoch
+            if args.save and ((epoch + 1) % 10 == 0 or (epoch + 1) == args.num_epoch):
+                print("Saving the trained model and states (epoch {}).".format(epoch + 1))
                 this_file_path = os.path.dirname(os.path.abspath(__file__))
                 save_folder = os.path.join(this_file_path, 'save_CIFAR10_model')
-                util.save_models(best_model, save_folder,
-                                 suffix=_ARCH + '-finetune' if args.finetune else _ARCH)
-                """
-                states = {'epoch':epoch+1, 
-                          'optimizer':optimizer.state_dict(), 
-                          'scheduler':scheduler.state_dict()}
-                util.save_states(states, save_folder, suffix=_ARCH)
-                """
+                suffix = _ARCH + '-finetune' if args.finetune else _ARCH
+                util.save_models(net.state_dict(), save_folder, suffix=suffix)
+                states = {
+                    'epoch': epoch + 1,
+                    'model_state_dict': net.state_dict(),
+                    'optimizer': optimizer.state_dict(),
+                    'scheduler': scheduler.state_dict(),
+                    'best_acc': best_acc,
+                }
+                util.save_states(states, save_folder, suffix=suffix)
 
     print('Finished Training')
 
@@ -531,18 +534,31 @@ def main():
     #------------------
     # Load model params
     #------------------
+    resume_ckpt = None
     if args.resume is not None:
         model_path = args.resume
         if os.path.exists(model_path):
             print("@ Load trained model from {}.".format(model_path))
-            state_dict = torch.load(model_path, map_location='cpu', weights_only=False)
+            resume_ckpt = torch.load(model_path, map_location='cpu', weights_only=False)
             state_dict = util.extract_model_state_dict(
-                state_dict, is_data_parallel=isinstance(net, nn.DataParallel)
+                resume_ckpt, is_data_parallel=isinstance(net, nn.DataParallel)
             )
             state_dict = remove_placeholder(state_dict)
             net.load_state_dict(state_dict, strict=False)
         else:
             raise ValueError("Model not found.")
+
+    def restore_training_state(optimizer, scheduler):
+        start_ep = 0
+        best = 0.0
+        if isinstance(resume_ckpt, dict) and 'optimizer' in resume_ckpt:
+            optimizer.load_state_dict(resume_ckpt['optimizer'])
+            if 'scheduler' in resume_ckpt:
+                scheduler.load_state_dict(resume_ckpt['scheduler'])
+            start_ep = int(resume_ckpt.get('epoch', 0))
+            best = float(resume_ckpt.get('best_acc', 0.0))
+            print(f"@ Resumed training state: epoch={start_ep}, best_acc={best:.2f}")
+        return start_ep, best
 
     #-----------------
     # Prepare Data
@@ -576,10 +592,11 @@ def main():
             milestones=lr_decay_milestones,
             gamma=0.1,
             last_epoch=args.last_epoch)
-        start_epoch = 0
-        print("Start finetuning.")
+        start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
+        print("Start finetuning from epoch {}.".format(start_epoch + 1))
         train_model(trainloader, testloader, net,
-                    optimizer, scheduler, start_epoch, device, teacher_net)
+                    optimizer, scheduler, start_epoch, device, teacher_net,
+                    init_best_acc=init_best_acc)
         test_accu(testloader, net, device)
 
     #-----------------
@@ -606,10 +623,11 @@ def main():
             lr_lambda=lambda1,
             last_epoch=args.last_epoch)
 
-        start_epoch = 0
-        print("Start training.")
+        start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
+        print("Start training from epoch {}.".format(start_epoch + 1))
         train_model(trainloader, testloader, net,
-                    optimizer, scheduler, start_epoch, device, teacher_net)
+                    optimizer, scheduler, start_epoch, device, teacher_net,
+                    init_best_acc=init_best_acc)
         final_acc = test_accu(testloader, net, device)
         
         # Analyze adaptive PG metrics

@@ -13,3 +13,8 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `train_teacher.py`: Added explicit `map_location='cpu', weights_only=False` to `torch.load` and unwrapped `DataParallel` prefixes cleanly.
 - `utils/utils.py`: Added `extract_model_state_dict()` to safely unwrap checkpoint dicts and normalize `module.` prefixes across single/multi-GPU runs.
 
+## Commit 4: Checkpointing Every 10 Epochs, Final-Epoch Saves, and Working Resume
+- `cifar10.py`: Saved final-epoch weights (`model_<suffix>.pt`) and full resumable checkpoints (`states_<suffix>.pt` with `epoch`, `model_state_dict`, `optimizer`, `scheduler`, `best_acc`) every 10 epochs and on the final epoch (replacing best-only saving). Updated `-r / --resume` to restore `epoch`, `optimizer`, `scheduler`, and `best_acc` when resuming from a checkpoint dict while remaining compatible with raw `state_dict` files.
+- `train_teacher.py`: Same 10-epoch + final-epoch saving of final weights (`model_<name>.pt`) and resumable `states_<name>.pt`, and full state restoration in `-r / --resume`.
+
+
