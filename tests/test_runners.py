@@ -12,7 +12,8 @@ if REPO_ROOT not in sys.path:
 from scripts._common import check_preconditions, find_resumable_checkpoint  # noqa: E402
 
 
-def test_cpu_guard_refuses_250_epochs_without_allow_cpu(tmp_path):
+def test_cpu_guard_refuses_250_epochs_without_allow_cpu(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts._common.torch.cuda.is_available", lambda: False)
     with pytest.raises(RuntimeError, match="CUDA GPU is not available"):
         check_preconditions(
             epochs=250,
@@ -20,6 +21,16 @@ def test_cpu_guard_refuses_250_epochs_without_allow_cpu(tmp_path):
             data_dir=str(tmp_path / "data"),
             out_dir=str(tmp_path / "out"),
         )
+
+
+def test_cpu_guard_allows_250_epochs_when_cuda_available(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts._common.torch.cuda.is_available", lambda: True)
+    check_preconditions(
+        epochs=250,
+        allow_cpu=False,
+        data_dir=str(tmp_path / "data"),
+        out_dir=str(tmp_path / "out"),
+    )
 
 
 def test_missing_teacher_raises_in_preconditions(tmp_path):

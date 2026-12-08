@@ -1,4 +1,7 @@
 name: CI
+# Note: GitHub Actions ubuntu-latest runners are CPU-only (no GPU).
+# Tests that check GPU/CPU guard behavior explicitly monkeypatch torch.cuda.is_available
+# so the suite is deterministic on both CPU-only CI runners and Kaggle GPU machines.
 
 on:
   push:

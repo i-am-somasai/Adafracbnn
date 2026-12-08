@@ -45,6 +45,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `kaggle_run.ipynb`: Updated `DRY_RUN` cleanup to include `*_smoke` checkpoint directories, and updated `resolve_teacher_path()` to prefer a unique `save_teacher_model/` match when both `results/model_teacher.pt` and `save_teacher_model/model_teacher.pt` exist while still raising on 0 or ambiguous unrelated matches.
 - `.gitignore`, `tests/test_smoke_isolation.py`: Ignored `*_smoke/` checkpoint directories and added CPU tests for smoke/full isolation, interrupted full-run auto-resume, and teacher discovery.
 
+## Commit 9: Machine-Independent CUDA Guard Tests & CPU-Only CI Note
+- `tests/test_runners.py`: Monkeypatched `scripts._common.torch.cuda.is_available` to `False` in `test_cpu_guard_refuses_250_epochs_without_allow_cpu` (fixing fail-fast failure on Kaggle GPU machines) and added `test_cpu_guard_allows_250_epochs_when_cuda_available` mocking `True`.
+- `.github/workflows/ci.yml`: Added comment noting that CI runners are CPU-only.
+
+
 
 
 
