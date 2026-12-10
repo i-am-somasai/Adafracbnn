@@ -11,6 +11,14 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from model.fracbnn_cifar10 import fp_resnet20, resnet20  # noqa: E402
+from scripts.export_hls_data import (  # noqa: E402
+    EXPECTED_LAYER_ORDER as EXPORT_LAYER_ORDER,
+    extract_folded_params,
+    fold_batchnorm,
+    pack_conv_weights,
+    verify_exported_hls_data,
+    write_hls_headers,
+)
 from scripts.finalize_budget import apply_topk_hard_gates  # noqa: E402
 import utils.metrics as metrics_util  # noqa: E402
 
@@ -28,8 +36,75 @@ def test_export_order_672_gates():
     layers = metrics_util.get_adaptive_pg_layers(net)
     names = [name for name, _ in layers]
     assert names == EXPECTED_LAYER_ORDER
+    assert EXPORT_LAYER_ORDER == EXPECTED_LAYER_ORDER
     total_gates = sum(mod.gate_logits.numel() for _, mod in layers)
     assert total_gates == 672
+
+    # Verify extract_folded_params exports gates in exact network execution order
+    with torch.no_grad():
+        for idx, (_, mod) in enumerate(layers):
+            mod.gate_logits.copy_(torch.full((mod.out_channels,), float(idx) - 8.5))
+    params, gate_mask = extract_folded_params(net)
+    assert gate_mask.shape == (672,)
+    offset = 0
+    for idx, (_, mod) in enumerate(layers):
+        c = mod.out_channels
+        expected_prob = float(torch.sigmoid(torch.tensor(float(idx) - 8.5)).item())
+        assert abs(float(gate_mask[offset:offset + c].mean()) - expected_prob) < 1e-6
+        offset += c
+    assert offset == 672
+    assert params["conv1_weight"].shape == (16, 96, 3, 3)
+
+
+def test_export_hls_data_bn_folding_packing_and_roundtrip(tmp_path):
+    import numpy as np
+
+    torch.manual_seed(123)
+    net = resnet20(batch_size=4, num_gpus=1, adaptive_pg=True, target_sparsity=0.15)
+    # Give BN non-trivial running stats (scaled realistically so activations stay O(1)) and distinct gate signs
+    with torch.no_grad():
+        for name, mod in net.named_modules():
+            if isinstance(mod, torch.nn.BatchNorm2d):
+                mod.weight.uniform_(0.02, 0.05) if name == "bn1" else mod.weight.uniform_(0.3, 0.8)
+                mod.bias.uniform_(-0.2, 0.2)
+                mod.running_mean.uniform_(-1.0, 1.0)
+                mod.running_var.uniform_(50.0, 200.0) if name == "bn1" else mod.running_var.uniform_(1.0, 10.0)
+        for idx, (_, pg) in enumerate(metrics_util.get_adaptive_pg_layers(net)):
+            pg.gate_logits.fill_(3.0 if idx % 3 == 0 else -3.0)
+    net.eval()
+
+    # Check fold_batchnorm equivalence
+    x_bn = torch.randn(2, 16, 8, 8)
+    w_f, b_f = fold_batchnorm(net.bn1)
+    y_ref = net.bn1(x_bn)
+    y_fold = x_bn * torch.from_numpy(w_f).view(1, 16, 1, 1) + torch.from_numpy(b_f).view(1, 16, 1, 1)
+    assert torch.max(torch.abs(y_ref - y_fold)).item() < 1e-6
+
+    params, gate_mask = extract_folded_params(net)
+    packed = pack_conv_weights(params)
+    assert packed.shape == (45, 16, 3, 3)
+
+    out_dir = tmp_path / "src"
+    golden_dir = tmp_path / "golden"
+    golden_dir.mkdir()
+    write_hls_headers(str(out_dir), params, packed, gate_mask)
+
+    imgs = torch.rand(4, 3, 32, 32)
+    with torch.no_grad():
+        encoded = (net.encoder(imgs).numpy() > 0.0).astype(np.uint8)
+        logits_b4 = net(imgs).numpy().astype(np.float32)
+        logits_b1 = np.concatenate([net(imgs[i:i + 1]).numpy().astype(np.float32) for i in range(4)], axis=0)
+    encoded.tofile(golden_dir / "conv1_input.bin")
+    logits_b1.tofile(golden_dir / "golden_logits_b1.bin")
+    logits_b4.tofile(golden_dir / "golden_logits_b100.bin")
+
+    res = verify_exported_hls_data(
+        str(out_dir), str(golden_dir), net_batch=net, images=imgs, tol=1e-5, batch_size=4
+    )
+    assert res["top1_agreement_vs_b1_pct"] == 100.0
+    assert res["top1_agreement_vs_b100_pct"] == 100.0
+    assert res["max_end_to_end_min_err"] < 1e-5
+    assert res["isolated_blocks"]["max_block_err"] < 1e-5
 
 
 def test_effective_bits_and_off_tiles_synthetic():
