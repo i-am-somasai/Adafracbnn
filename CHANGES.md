@@ -91,6 +91,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `hls/xcel-cifar10/source/pgconv.h`: Fixed debug print indexing to `gate_mask[gate_idx % 672]` (gated to first inference call under `#ifndef __SYNTHESIS__`), asserted `switch_on[0..15] == 1` when `use_gate_mask == false` (Conv1 is never skipped), and instrumented `(output tile, input group)` calls to `binary_conv3x3_tile`.
 - Verified via `vivado_hls -f csim_golden.tcl` (`N=100`, default `ap_fixed`, `STATIC_GATES` still OFF): 0 assertion errors, `Total LSB masks used (enabled): 106 / 672`, `Tile calls (per out_tile, in_group): msb=45 lsb=45 (conv1=3 gated=42)`, accuracy `74/100`.
 
+## Commit 17: Phase H2.2 Compile-Time `STATIC_GATES` Mode & 2-Bit Activation Dump Hook (`pgconv.h`, `bnn_tiled.cc`)
+- `hls/xcel-cifar10/source/pgconv.h`: Guarded the Phase 2 LSB accumulation threshold fallback behind `#ifndef STATIC_GATES`; when `-DSTATIC_GATES` is defined, `binary_conv3x3_tile` accumulates the LSB path strictly when `switch_on[channel_pt]` is active (`1` for Conv1 or gated channels with `gate_mask[gate_idx] > 0.5f`; `0` for off-gated channels, producing MSB-only outputs).
+- `hls/xcel-cifar10/source/bnn_tiled.cc`: Added an opt-in `#ifndef __SYNTHESIS__` `hls_dump_2bit_act` helper inside `hls_check_layer_entry` (active only when `HLS_ACT_DUMP_DIR` is set for images `0..3`) to dump the packed 2-bit activations after each `quant_and_pack`.
+- Verified flag-OFF equivalence via `vivado_hls -f csim_golden.tcl` (`HLS_CFLAGS=""`, `N=100`): byte-for-byte identical (`cmp -s`) output `logits_h22_flagoff_100.bin` vs Commit 16 (`logits_h21_100.bin`).
+
 
 
 

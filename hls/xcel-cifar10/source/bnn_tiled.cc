@@ -5,6 +5,9 @@ using namespace std;
 
 #ifndef __SYNTHESIS__
 #include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <iostream>
 bool hls_debug_log = false;
 int sim_msb_tile_calls = 0;
@@ -18,12 +21,44 @@ static const int kExpectedLayerOn[18] = {
     4, 10, 5, 7, 7, 7,
     0, 7, 6, 4, 1, 0
 };
-static inline void hls_check_layer_entry(int layer_idx, int expected_offset) {
+static inline void hls_dump_2bit_act(
+    int layer_idx,
+    const uint64 msb_fmap[3][WIDTH][WIDTH],
+    int H_fmap_in,
+    int in_channels
+) {
+    const char *dump_dir = std::getenv("HLS_ACT_DUMP_DIR");
+    int img_idx = sim_call_count - 1;
+    if (!dump_dir || img_idx < 0 || img_idx >= 4) return;
+    char path[512];
+    std::snprintf(path, sizeof(path), "%s/act_img%d_l%02d.bin", dump_dir, img_idx, layer_idx);
+    std::ofstream ofs(path, std::ios::out | std::ios::binary);
+    if (!ofs) return;
+    for (int c = 0; c < in_channels; c++) {
+        for (int r = 0; r < H_fmap_in; r++) {
+            for (int col = 0; col < H_fmap_in; col++) {
+                unsigned char q = static_cast<unsigned char>(
+                    (msb_fmap[0][r][col][63 - c] << 1) |
+                     msb_fmap[1][r][col][63 - c]
+                );
+                ofs.write(reinterpret_cast<const char *>(&q), 1);
+            }
+        }
+    }
+}
+static inline void hls_check_layer_entry(
+    int layer_idx,
+    int expected_offset,
+    const uint64 msb_fmap[3][WIDTH][WIDTH],
+    int H_fmap_in,
+    int in_channels
+) {
     assert(gate_idx == expected_offset);
     if (layer_idx > 0) {
         assert((enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[layer_idx - 1]);
     }
     sim_prev_enabled = enabled_gates_count;
+    hls_dump_2bit_act(layer_idx, msb_fmap, H_fmap_in, in_channels);
 }
 #endif
 
@@ -185,7 +220,7 @@ void FracNet_T(
 	//////////// layer1_0 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(0, 0);
+	hls_check_layer_entry(0, 0, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_0_PGConv1:
 #ifndef __SYNTHESIS__
@@ -222,7 +257,7 @@ void FracNet_T(
 	//////////// layer1_0 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(1, 16);
+	hls_check_layer_entry(1, 16, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_0_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -253,7 +288,7 @@ void FracNet_T(
 	//////////// layer1_1 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(2, 32);
+	hls_check_layer_entry(2, 32, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_1_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -284,7 +319,7 @@ void FracNet_T(
 	//////////// layer1_1 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(3, 48);
+	hls_check_layer_entry(3, 48, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_1_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -315,7 +350,7 @@ void FracNet_T(
 	//////////// layer1_2 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(4, 64);
+	hls_check_layer_entry(4, 64, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_2_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -346,7 +381,7 @@ void FracNet_T(
 	//////////// layer1_2 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(5, 80);
+	hls_check_layer_entry(5, 80, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer1_2_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -389,7 +424,7 @@ void FracNet_T(
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 	avgpool_concat(out_buf_0, H_fmap_out, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(6, 96);
+	hls_check_layer_entry(6, 96, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_0_PGConv1:
 #ifndef __SYNTHESIS__
@@ -437,7 +472,7 @@ void FracNet_T(
 	//////////// layer2_0 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(7, 128);
+	hls_check_layer_entry(7, 128, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_0_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -468,7 +503,7 @@ void FracNet_T(
 	//////////// layer2_1 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(8, 160);
+	hls_check_layer_entry(8, 160, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_1_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -500,7 +535,7 @@ void FracNet_T(
 	//////////// layer2_1 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(9, 192);
+	hls_check_layer_entry(9, 192, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_1_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -531,7 +566,7 @@ void FracNet_T(
 	//////////// layer2_2 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(10, 224);
+	hls_check_layer_entry(10, 224, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_2_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -563,7 +598,7 @@ void FracNet_T(
 	//////////// layer2_2 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(11, 256);
+	hls_check_layer_entry(11, 256, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer2_2_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -606,7 +641,7 @@ void FracNet_T(
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 	avgpool_concat(out_buf_0, H_fmap_out, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(12, 288);
+	hls_check_layer_entry(12, 288, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_0_PGConv1:
 #ifndef __SYNTHESIS__
@@ -654,7 +689,7 @@ void FracNet_T(
 	//////////// layer3_0 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(13, 352);
+	hls_check_layer_entry(13, 352, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_0_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -685,7 +720,7 @@ void FracNet_T(
 	//////////// layer3_1 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(14, 416);
+	hls_check_layer_entry(14, 416, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_1_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -717,7 +752,7 @@ void FracNet_T(
 	//////////// layer3_1 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(15, 480);
+	hls_check_layer_entry(15, 480, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_1_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -748,7 +783,7 @@ void FracNet_T(
 	//////////// layer3_2 PG1 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(16, 544);
+	hls_check_layer_entry(16, 544, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_2_PGConv1:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
@@ -780,7 +815,7 @@ void FracNet_T(
 	//////////// layer3_2 PG2 /////////////////////
 	quant_and_pack(out_buf_0, msb_fmap, H_fmap_in, in_channels);
 #ifndef __SYNTHESIS__
-	hls_check_layer_entry(17, 608);
+	hls_check_layer_entry(17, 608, msb_fmap, H_fmap_in, in_channels);
 #endif
 	LOOP_layer3_2_PGConv2:
 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {

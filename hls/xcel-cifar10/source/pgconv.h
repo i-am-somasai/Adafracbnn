@@ -108,7 +108,11 @@ void binary_conv3x3_tile(
             for (int channel_pt = 0; channel_pt < OUT_CHANNEL_PARALLELISM; channel_pt++) {
                 int16 msb_accumulation = 0;
 
+#ifdef STATIC_GATES
+                if (switch_on[channel_pt]) {
+#else
                 if (switch_on[channel_pt] || (msb_scale * comparator[channel_pt][row][col] > threshold[channel_pt])) {
+#endif
                     for (int k_row = 0; k_row < 3; k_row++) {
                         for (int k_col = 0; k_col < 3; k_col++) {
                             int row_idx_pad = row - 2 + k_row;
