@@ -328,22 +328,25 @@
   ],
   "ada_vs_published_10k_vs_b1": {
     "ada_drop_pt": 0.63,
+    "ada_se_unrounded_pt": 0.265141471671257,
     "ada_ci95": [
       0.11,
       1.15
     ],
     "pub_drop_pt": 0.99,
+    "pub_se_unrounded_pt": 0.24919871588754222,
     "pub_ci95": [
       0.5,
       1.48
     ],
     "diff_drop_pt": -0.36,
-    "diff_se_pt": 0.37,
+    "diff_se_pt": 0.36,
+    "diff_se_unrounded_pt": 0.363868107973205,
     "diff_ci95": [
-      -1.09,
-      0.37
+      -1.07,
+      0.35
     ],
-    "interpretation": "Ada-KD drop (+0.63 pt) lands in 0.5-1.0 pt investigate band; 95% CIs overlap with published FracBNN (+0.99 pt), diff=-0.36 pt (CI [-1.07, +0.35]), no evidence of a difference."
+    "interpretation": "Ada-KD drop (+0.63 pt) lands in 0.5-1.0 pt investigate band; 95% CIs overlap with published FracBNN (+0.99 pt), diff=-0.36 pt (SE=0.36 pt, 95% CI [-1.07, +0.35]), no evidence of a difference."
   },
   "stage1_5_activation_mismatch_first4": {
     "sw_test_float": [
@@ -734,5 +737,89 @@
   "stage1_6_assert_negative_test": {
     "csim_design_with_O_flag": "injects trailing -DNDEBUG in csim.mk; 288->289 exited 0",
     "without_ndebug": "CONFIRMED_NO_NDEBUG; csim.exe aborted with SIGABRT (exit 134) at bnn_tiled.cc:56 gate_idx == expected_offset"
+  },
+  "ada_vs_published_10k_vs_b100": {
+    "ada_drop_pt": 0.65,
+    "ada_se_unrounded_pt": 0.265141471671257,
+    "ada_ci95": [
+      0.13,
+      1.17
+    ],
+    "pub_drop_pt": 0.98,
+    "pub_se_unrounded_pt": 0.24939927826679856,
+    "pub_ci95": [
+      0.49,
+      1.47
+    ],
+    "diff_drop_pt": -0.33,
+    "diff_se_pt": 0.36,
+    "diff_se_unrounded_pt": 0.3640054944640259,
+    "diff_ci95": [
+      -1.04,
+      0.38
+    ],
+    "interpretation": "Ada-KD drop (+0.65 pt) lands in 0.5-1.0 pt investigate band; 95% CIs overlap with published FracBNN (+0.98 pt), diff=-0.33 pt (SE=0.36 pt, 95% CI [-1.04, +0.38]), no evidence of a difference."
+  },
+  "scale_normalized_margin_10k_vs_b1": {
+    "Ada-KD seed42": {
+      "pt_b1_global_logit_std": 7.998885154724121,
+      "bins": {
+        "[0,0.25)": {
+          "n": 1132,
+          "disagree_count": 491,
+          "disagree_pct": 43.37
+        },
+        "[0.25,0.5)": {
+          "n": 946,
+          "disagree_count": 210,
+          "disagree_pct": 22.2
+        },
+        "[0.5,1.0)": {
+          "n": 1848,
+          "disagree_count": 133,
+          "disagree_pct": 7.2
+        },
+        "[1.0,1.5)": {
+          "n": 1717,
+          "disagree_count": 12,
+          "disagree_pct": 0.7
+        },
+        "[1.5,inf)": {
+          "n": 4357,
+          "disagree_count": 1,
+          "disagree_pct": 0.02
+        }
+      }
+    },
+    "Published FracBNN": {
+      "pt_b1_global_logit_std": 7.800476551055908,
+      "bins": {
+        "[0,0.25)": {
+          "n": 1391,
+          "disagree_count": 549,
+          "disagree_pct": 39.47
+        },
+        "[0.25,0.5)": {
+          "n": 1240,
+          "disagree_count": 163,
+          "disagree_pct": 13.15
+        },
+        "[0.5,1.0)": {
+          "n": 2376,
+          "disagree_count": 42,
+          "disagree_pct": 1.77
+        },
+        "[1.0,1.5)": {
+          "n": 2102,
+          "disagree_count": 1,
+          "disagree_pct": 0.05
+        },
+        "[1.5,inf)": {
+          "n": 2891,
+          "disagree_count": 0,
+          "disagree_pct": 0.0
+        }
+      }
+    }
   }
 }

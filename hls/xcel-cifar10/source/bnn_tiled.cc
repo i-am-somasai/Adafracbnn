@@ -4,6 +4,7 @@
 using namespace std;
 
 #ifndef __SYNTHESIS__
+#undef NDEBUG
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>

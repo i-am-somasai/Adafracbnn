@@ -12,6 +12,7 @@ using namespace std;
 extern int gate_idx;
 extern int enabled_gates_count;
 #ifndef __SYNTHESIS__
+#undef NDEBUG
 #include <cassert>
 #include <cstdlib>
 extern bool hls_debug_log;

@@ -88,13 +88,13 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 
 ## Commit 16: Phase H2.1 Conv1 `use_gate_mask=false`, `% 672` Guard, and Gate/Tile Assertions (`bnn_tiled.cc`, `pgconv.h`)
 - `hls/xcel-cifar10/source/bnn_tiled.cc`: Changed all three `LOOP_Conv1` calls to `pg_conv3x3_tile(..., false)` so Conv1 does not consume 48 entries of `gate_mask[672]`; added `#ifndef __SYNTHESIS__` `hls_check_layer_entry` assertions checking the starting `gate_idx` offset (`0, 16, 32, 48, 64, 80, 96, 128, 160, 192, 224, 256, 288, 352, 416, 480, 544, 608`) and per-layer ON counts (`[10, 10, 6, 8, 6, 8, 4, 10, 5, 7, 7, 7, 0, 7, 6, 4, 1, 0]`) for all 18 gated convolutions plus final assertions (`gate_idx == 672`, `enabled_gates_count == 106`, `msb_tile_calls == 45`, `lsb_tile_calls == 45`, `lsb_conv1_calls == 3`, `lsb_gated_calls == 42`).
-- `hls/xcel-cifar10/source/pgconv.h`: Fixed debug print indexing to `gate_mask[gate_idx % 672]` (gated to first inference call under `#ifndef __SYNTHESIS__`), asserted `switch_on[0..15] == 1` when `use_gate_mask == false` (Conv1 is never skipped), and instrumented `(output tile, input group)` calls to `binary_conv3x3_tile`.
-- Verified via `vivado_hls -f csim_golden.tcl` (`N=100`, default `ap_fixed`, `STATIC_GATES` still OFF): 0 assertion errors, `Total LSB masks used (enabled): 106 / 672`, `Tile calls (per out_tile, in_group): msb=45 lsb=45 (conv1=3 gated=42)`, accuracy `74/100`.
+- `hls/xcel-cifar10/source/pgconv.h`: Fixed debug print indexing to `gate_mask[gate_idx % 672]` (gated to first inference call under `#ifndef __SYNTHESIS__`), asserted `switch_on[0..15] == 1` when `use_gate_mask == false` *[Stage 3A note: superseded by Commit 21 (H2.5), where Conv1 skips the unused Phase 2 LSB pass cleanly in both baseline and Ada modes]*, and instrumented `(output tile, input group)` calls to `binary_conv3x3_tile`.
+- Verified via `vivado_hls -f csim_golden.tcl` (`N=100`, default `ap_fixed`, `STATIC_GATES` still OFF): 0 assertion errors *[Stage 3A note: prior `0 assertion errors` with `csim_design -O` were vacuous because `-O` appended trailing `-DNDEBUG`; live assertions were subsequently enabled with `#undef NDEBUG` and re-verified in Commit 22]*, `Total LSB masks used (enabled): 106 / 672`, `Tile calls (per out_tile, in_group): msb=45 lsb=45 (conv1=3 gated=42)`, accuracy `74/100`.
 
 ## Commit 17: Phase H2.2 Compile-Time `STATIC_GATES` Mode & 2-Bit Activation Dump Hook (`pgconv.h`, `bnn_tiled.cc`)
-- `hls/xcel-cifar10/source/pgconv.h`: Guarded the Phase 2 LSB accumulation threshold fallback behind `#ifndef STATIC_GATES`; when `-DSTATIC_GATES` is defined, `binary_conv3x3_tile` accumulates the LSB path strictly when `switch_on[channel_pt]` is active (`1` for Conv1 or gated channels with `gate_mask[gate_idx] > 0.5f`; `0` for off-gated channels, producing MSB-only outputs).
+- `hls/xcel-cifar10/source/pgconv.h`: Guarded the Phase 2 LSB accumulation threshold fallback behind `#ifndef STATIC_GATES`; when `-DSTATIC_GATES` is defined, `binary_conv3x3_tile` accumulates the LSB path strictly when `switch_on[channel_pt]` is active (`1` for gated channels with `gate_mask[gate_idx] > 0.5f`; `0` for off-gated channels, producing MSB-only outputs; Conv1's unused LSB pass was subsequently skipped in Commit 21).
 - `hls/xcel-cifar10/source/bnn_tiled.cc`: Added an opt-in `#ifndef __SYNTHESIS__` `hls_dump_2bit_act` helper inside `hls_check_layer_entry` (active only when `HLS_ACT_DUMP_DIR` is set for images `0..3`) to dump the packed 2-bit activations after each `quant_and_pack`.
-- Verified flag-OFF equivalence via `vivado_hls -f csim_golden.tcl` (`HLS_CFLAGS=""`, `N=100`): byte-for-byte identical (`cmp -s`) output `logits_h22_flagoff_100.bin` vs Commit 16 (`logits_h21_100.bin`).
+- Verified flag-OFF equivalence via `vivado_hls -f csim_golden.tcl` (`HLS_CFLAGS=""`, `N=100`): byte-for-byte identical (`cmp -s`) output `logits_h22_flagoff_100.bin` vs Commit 16 (`logits_h21_100.bin`) *[Stage 3A note: compiled under `csim_design -O` `-DNDEBUG`; re-verified with live assertions in Commit 22]*.
 
 ## Commit 18: Phase H3 (`N=1000` / Widened Comparison / H3c Control Export) & Exporter/Harness Fixes
 - `hls/xcel-cifar10/source/tb_golden.cc`: Removed hardcoded home-directory path defaults; now requires `<golden_dir> <num_images> <out_logits_path>` (`argc >= 4`).
@@ -120,16 +120,25 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `hls/xcel-cifar10/source/pgconv.h`: Updated `pg_conv3x3_tile` to return `bool lsb_active`, computing `any_gate_on` across the unrolled 16-lane gate check and bypassing the Phase 2 `binary_conv3x3_tile` call outside its pipelined loop when `#ifdef STATIC_GATES` and `!any_gate_on`. Added `sim_lsb_skipped_calls` counter and opt-in `HLS_POISON_OUT_BUF_T1` garbage-fill check under `#ifndef __SYNTHESIS__`.
 - `hls/xcel-cifar10/source/layer.h`: Added `bool lsb_active = true` parameter to `bn_relu_shortcut` to mux `(int16)0` cleanly when a tile's LSB pass is skipped, preventing stale reads of `out_buf_t1`.
 - `hls/xcel-cifar10/source/bnn_tiled.cc`: Captured `lsb_active` at all 18 gated `pg_conv3x3_tile` -> `bn_relu_shortcut` call sites and asserted `msb=45, lsb=31 (conv1=3 gated=28 skipped=14)` under `STATIC_GATES` and `lsb=45 (skipped=0)` with `STATIC_GATES` OFF.
-- **Verification (`vivado_hls 2019.2` C-sim):**
+- **Verification (`vivado_hls 2019.2` C-sim):** *[Stage 3A note: initial `csim_design -O` runs had `-DNDEBUG` active; re-verified with live assertions in Commit 22.]*
   - `STATIC_GATES` ON (`N=100` clean & `HLS_POISON_OUT_BUF_T1=1` garbage fill): `lsb=31 (conv1=3 gated=28 skipped=14)`, byte-identical (`cmp -s`) to Commit `8b361d0` (`logits_h3b_fix_100.bin`).
   - `STATIC_GATES` ON (`N=1000`): `863/1000`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h3b_fix_1000.bin`).
   - `STATIC_GATES` OFF (`N=100`): `lsb=45 (conv1=3 gated=42 skipped=0)`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h22_flagoff_100.bin`).
 
 ## Commit 21: Phase H2.5 Skip Unused Conv1 Phase 2 LSB Pass (`pgconv.h`, `bnn_tiled.cc`)
 - `hls/xcel-cifar10/source/pgconv.h`, `hls/xcel-cifar10/source/bnn_tiled.cc`: Because `bn1` reads only `out_buf_t0` and discards `out_buf_t1`, skipped Phase 2 `binary_conv3x3_tile` whenever `use_gate_mask == false` (`LOOP_Conv1`, 3 calls) in **both** `STATIC_GATES` ON and `STATIC_GATES` OFF modes, tracking `sim_lsb_conv1_skipped_calls == 3` and `sim_lsb_conv1_calls == 0`.
-- **Verification (`vivado_hls 2019.2` C-sim, `N=100` clean & `HLS_POISON_OUT_BUF_T1=1` garbage fill):**
+- **Verification (`vivado_hls 2019.2` C-sim, `N=100` clean & `HLS_POISON_OUT_BUF_T1=1` garbage fill):** *[Stage 3A note: initial `csim_design -O` runs had `-DNDEBUG` active; re-verified with live assertions in Commit 22.]*
   - `STATIC_GATES` ON (`Ada-KD`): `msb=45, lsb=28 (conv1=0 conv1_skipped=3 gated=28 gated_skipped=14)`, `91/100` (`48.578s` vs `58s` at `8b361d0`), clean and poisoned both byte-identical (`cmp -s`) to `8b361d0`.
   - `STATIC_GATES` OFF (baseline): `msb=45, lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)`, `74/100` (`54.310s`), clean and poisoned both byte-identical (`cmp -s`) to `8b361d0` (`logits_h22_flagoff_100.bin`).
+
+## Commit 22: Stage 3A Live Asserts, Re-Verification, and Doc/Report Fixes (`pgconv.h`, `bnn_tiled.cc`, `reports/hls_stage1_report.json`)
+- `hls/xcel-cifar10/source/{pgconv.h,bnn_tiled.cc}`: Added `#ifndef __SYNTHESIS__ / #undef NDEBUG / #endif` before `#include <cassert>` so `assert(...)` remains live in C-sim even when `csim_design -O` passes `-DNDEBUG` (without affecting synthesis or `-O3` simulation speed).
+- **Negative assert proof (`vivado_hls -f csim_golden.tcl`):** Temporarily changing `kExpectedLayerOn[0]` (`10 -> 11`) aborted C-sim immediately (`Assertion '(enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[layer_idx - 1]' failed`, exit `1`); reverted cleanly.
+- **Live-assert re-verification (`csim_golden.tcl`):** Verified 0 assertion errors, expected tile counters, clean + `HLS_POISON_OUT_BUF_T1=1` byte-identity (`cmp -s`) across:
+  - `Ada-KD STATIC_GATES ON`: `N=100` (clean & poisoned, `msb=45 lsb=28 conv1_skipped=3 gated=28 gated_skipped=14`) and `N=1000` (`863/1000`, `cmp -s` vs `logits_h3b_fix_1000.bin`).
+  - `Ada-KD STATIC_GATES OFF`: `N=100` (clean & poisoned, `msb=45 lsb=42 conv1_skipped=3 gated=42 gated_skipped=0`, `cmp -s` vs `logits_h22_flagoff_100.bin`).
+  - `Published FracBNN STATIC_GATES OFF` (scratch): `N=100` (clean & poisoned, `92/100`, `msb=45 lsb=42 conv1_skipped=3 gated=42 gated_skipped=0`, `cmp -s` vs `logits_h3c_fix_100.bin`) and `N=1000` (`891/1000`, `cmp -s` vs `logits_h3c_fix_1000.bin`).
+- `reports/hls_stage1_report.json`: Recomputed `Ada - Published` drop difference using unrounded SEs (`sqrt(b+c)/N`: `diff = -0.36 pt`, `SE = 0.36 pt`, `95% CI = [-1.07, +0.35] pt`), fixing the rounded-SE CI `[-1.09, +0.37]`, and added reproducible scale-normalized margin disagreement (`margin / global_logit_std`) bins `[0,0.25) / [0.25,0.5) / [0.5,1) / [1,1.5) / [1.5,inf)`: Ada `43.37% / 22.20% / 7.20% / 0.70% / 0.02%`, Published `39.47% / 13.15% / 1.77% / 0.05% / 0.00%`.
 
 
 
