@@ -1,8 +1,10 @@
 {
+  "arch": "adaptive-pg-kd",
+  "legacy_buffer_remap": null,
   "checkpoint_basename": "model_adaptive-pg-kd_seed42.pt",
   "checkpoint_sha256": "2633968cc9795cbd028bf74b4255a71cfadde63ebab9e80677b4da1a51f46dce",
-  "commit_hash": "bf4f9c6939be02761f7f65e4a17e13b3fa53eeb3",
-  "export_script_git_blob": "1fe9ade0f3a9cb368e31af14dd5a3299e7614e80",
+  "commit_hash": "8b361d0f0fcb6c30e1e5c037167eab85fc25ca74",
+  "export_script_git_blob": "db77ba020a37b8b954be398167d35cef808d4047",
   "environment": {
     "python": "3.11.18",
     "torch": "2.2.0+cu121",
@@ -287,6 +289,10 @@
       "6": "batch100",
       "36": "batch1",
       "83": "batch1"
+    },
+    "fragile_matched_variant_counts": {
+      "batch1": 2,
+      "batch100": 2
     }
   },
   "n1000": {
@@ -586,6 +592,10 @@
         "711": "batch1",
         "736": "batch100",
         "787": "batch100"
+      },
+      "fragile_matched_variant_counts": {
+        "batch1": 14,
+        "batch100": 8
       }
     }
   }

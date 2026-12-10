@@ -47,7 +47,7 @@ def fold_batchnorm(bn_module):
     return scale.numpy(), shift.numpy()
 
 
-def extract_folded_params(net):
+def extract_folded_params(net, arch="adaptive-pg-kd"):
     """Extract folded BN, RPReLU, conv weights/thresholds, linear params, and 672 gates."""
     params = {
         "conv1_weight": net.conv1.weight.detach().cpu().float().numpy(),
@@ -89,6 +89,10 @@ def extract_folded_params(net):
     params["linear_bias"] = net.linear.bias.detach().cpu().float().numpy()
     # FracNet_T does not run InputEncoder on FPGA; keep encoder_placeholder zeroed like original weights_fracnet_64.h
     params["encoder_placeholder"] = np.zeros(1, dtype=np.float32)
+
+    if arch == "binput-pg":
+        gate_mask = np.zeros(672, dtype=np.float32)
+        return params, gate_mask
 
     pg_layers = metrics_util.get_adaptive_pg_layers(net)
     names = [name for name, _ in pg_layers]
@@ -426,13 +430,25 @@ def audit_fixwt_headers(weights_fracnet_path):
     }
 
 
-def verify_gate_integrity(gate_mask_cc_path, net):
-    """Assert parsed hard gates from gate_mask.cc match checkpoint hard gates."""
+def verify_gate_integrity(gate_mask_cc_path, net, arch="adaptive-pg-kd"):
+    """Assert parsed gates from gate_mask.cc match checkpoint expectations."""
     with open(gate_mask_cc_path, "r") as f:
         gm_txt = f.read()
     gm_vals = _parse_c_float_array(gm_txt, "gate_mask")
     if gm_vals.shape != (672,):
         raise AssertionError(f"Expected 672 gates in gate_mask.cc, got {gm_vals.shape}")
+
+    if arch == "binput-pg":
+        if not np.all(gm_vals == np.float32(0.0)):
+            raise AssertionError("Expected all-zero gate_mask.cc for binput-pg control")
+        return {
+            "mode": "threshold_pg_all_zero_gates",
+            "gate_count": int(gm_vals.size),
+            "hard_gates_match_checkpoint": True,
+            "gates_on": 0,
+            "near_half_count": 0,
+            "near_half_gates": [],
+        }
 
     parsed_hard = (gm_vals > np.float32(0.5)).astype(np.float32)
     pg_layers = metrics_util.get_adaptive_pg_layers(net)
@@ -694,6 +710,7 @@ def _load_parsed_hls_model(out_dir):
                     "downsample": (b_idx == 0 and conv_idx == 1 and first_stride == 2),
                     "bn_w": _parse_c_float_array(tb_txt, f"{bg}_bn{conv_idx}_weight").reshape(1, c_out, 1, 1),
                     "bn_b": _parse_c_float_array(tb_txt, f"{bg}_bn{conv_idx}_bias").reshape(1, c_out, 1, 1),
+                    "thresh": _parse_c_float_array(tb_txt, f"{bg}_conv{conv_idx}_threshold").reshape(1, c_out, 1, 1),
                     "sx": _parse_c_float_array(tb_txt, f"{bg}_rprelu{conv_idx}_shift_x_bias").reshape(1, c_out, 1, 1),
                     "sy": _parse_c_float_array(tb_txt, f"{bg}_rprelu{conv_idx}_shift_y_bias").reshape(1, c_out, 1, 1),
                     "pw": _parse_c_float_array(tb_txt, f"{bg}_rprelu{conv_idx}_prelu_weight").reshape(1, c_out, 1, 1),
@@ -706,11 +723,17 @@ def _load_parsed_hls_model(out_dir):
     return w_conv1, bn1_w, bn1_b, blocks, lw, lb
 
 
-def _run_np_block(inp, blk):
+def _run_np_block(inp, blk, arch="adaptive-pg-kd"):
     q_x = _np_quantsign_2bit(inp)
     out_msb = _np_conv2d_3x3(_np_sign_bipolar(q_x), blk["w_bin"], stride=blk["stride"]) * np.float32(2.0 / 3.0)
     out_full = _np_conv2d_3x3(q_x, blk["w_bin"], stride=blk["stride"])
-    co = (np.float32(1.0) - blk["gates"]) * out_msb + blk["gates"] * out_full
+    if arch == "binput-pg":
+        scaled = np.clip(np.float32(5.0) * (out_msb - blk["thresh"]), np.float32(-80.0), np.float32(80.0))
+        sig = np.float32(1.0) / (np.float32(1.0) + np.exp(-scaled))
+        mask = (sig > np.float32(0.5)).astype(np.float32)
+    else:
+        mask = blk["gates"]
+    co = (np.float32(1.0) - mask) * out_msb + mask * out_full
     co = co * blk["bn_w"] + blk["bn_b"]
     t = co + blk["sx"]
     t = np.where(t < 0, blk["pw"] * t, t) + blk["sy"]
@@ -723,16 +746,16 @@ def _run_np_block(inp, blk):
     return (t + sc) * blk["sc_w"] + blk["sc_b"]
 
 
-def _run_np_forward(x, model_tuple):
+def _run_np_forward(x, model_tuple, arch="adaptive-pg-kd"):
     w_conv1, bn1_w, bn1_b, blocks, lw, lb = model_tuple
     out = _np_conv2d_3x3(x, w_conv1, stride=1) * bn1_w + bn1_b
     for blk in blocks:
-        out = _run_np_block(out, blk)
+        out = _run_np_block(out, blk, arch=arch)
     pooled = out.mean(axis=(2, 3))
     return (pooled @ lw.T + lb).astype(np.float32)
 
 
-def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1e-5, linear_rel_tol=1e-5):
+def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1e-5, linear_rel_tol=1e-5, arch="adaptive-pg-kd"):
     """Gate (i): isolated per-block check across all N images x 18 blocks (< tol), plus linear rel check."""
     w_conv1, bn1_w, bn1_b, blocks, lw, lb = model_tuple
     net_batch.eval()
@@ -770,7 +793,7 @@ def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1
     per_block_max_err = {}
     prev_key = "bn1"
     for blk in blocks:
-        out_np = _run_np_block(pt_acts[prev_key], blk)
+        out_np = _run_np_block(pt_acts[prev_key], blk, arch=arch)
         per_block_max_err[blk["name"]] = float(np.max(np.abs(out_np - pt_acts[blk["bn_out_name"]])))
         prev_key = blk["bn_out_name"]
 
@@ -806,6 +829,7 @@ def verify_exported_hls_data(
     linear_rel_tol=1e-5,
     batch_size=100,
     abort_on_fail=True,
+    arch="adaptive-pg-kd",
 ):
     """Evaluate H1 gates (i), (ii), (iii); abort only when abort_on_fail=True."""
     model_tuple = _load_parsed_hls_model(out_dir)
@@ -820,12 +844,12 @@ def verify_exported_hls_data(
     gate_i_pass = True
     if net_batch is not None and images is not None:
         isolated_summary = verify_isolated_blocks(
-            net_batch, images, model_tuple, batch_size=batch_size, tol=tol, linear_rel_tol=linear_rel_tol
+            net_batch, images, model_tuple, batch_size=batch_size, tol=tol, linear_rel_tol=linear_rel_tol, arch=arch
         )
         gate_i_pass = bool(isolated_summary["blocks_pass"] and isolated_summary["linear_pass"])
 
     np_logits = np.concatenate(
-        [_run_np_forward(x[s:s + batch_size], model_tuple) for s in range(0, n_img, batch_size)],
+        [_run_np_forward(x[s:s + batch_size], model_tuple, arch=arch) for s in range(0, n_img, batch_size)],
         axis=0,
     )
 
@@ -855,6 +879,10 @@ def verify_exported_hls_data(
         int(i): ("batch1" if err_b1[i] < err_b100[i] else "batch100")
         for i in b1_vs_b100_fragile
     }
+    matched_variant_counts = {
+        "batch1": sum(1 for v in matched_variant.values() if v == "batch1"),
+        "batch100": sum(1 for v in matched_variant.values() if v == "batch100"),
+    }
 
     result = {
         "tol": float(tol),
@@ -877,6 +905,7 @@ def verify_exported_hls_data(
         "fragile_union_count": len(fragile_union),
         "fragile_union_indices": fragile_union,
         "fragile_matched_variant": matched_variant,
+        "fragile_matched_variant_counts": matched_variant_counts,
     }
     if abort_on_fail and not (gate_i_pass and gate_ii_pass and gate_iii_pass):
         raise AssertionError(f"H1 gate failed: {json.dumps(result['gates'])}")
@@ -895,6 +924,7 @@ def _run_golden_and_verify(
     tol,
     linear_rel_tol,
     abort_on_fail,
+    arch="adaptive-pg-kd",
 ):
     golden_summary, images = export_golden_vectors(
         net_batch,
@@ -915,6 +945,7 @@ def _run_golden_and_verify(
         linear_rel_tol=linear_rel_tol,
         batch_size=batch_size,
         abort_on_fail=abort_on_fail,
+        arch=arch,
     )
     golden_summary["numpy_outlier_indices"] = verify_summary["numpy_outlier_indices"]
     golden_summary["fragile_union_count"] = verify_summary["fragile_union_count"]
@@ -924,7 +955,13 @@ def _run_golden_and_verify(
 
 def main():
     parser = argparse.ArgumentParser(description="Export HLS weights, gate mask, and golden CIFAR-10 vectors.")
-    parser.add_argument("--checkpoint", required=True, help="Path to trained adaptive-pg checkpoint (.pt)")
+    parser.add_argument("--checkpoint", required=True, help="Path to trained checkpoint (.pt)")
+    parser.add_argument(
+        "--arch",
+        default="adaptive-pg-kd",
+        choices=["adaptive-pg-kd", "adaptive-pg", "binput-pg"],
+        help="Checkpoint architecture for strict loading and PG reference semantics.",
+    )
     parser.add_argument("--data_dir", default=os.path.join(REPO_ROOT, "cifar10_data"))
     parser.add_argument("--out_dir", default=os.path.join(REPO_ROOT, "results", "hls_export", "source"))
     parser.add_argument("--golden_dir", default=os.path.join(REPO_ROOT, "results", "hls_export", "golden"))
@@ -937,25 +974,25 @@ def main():
     parser.add_argument("--linear_rel_tol", type=float, default=1e-5)
     args = parser.parse_args()
 
-    net_batch, _ = load_model_strict(
-        {"name": "adaptive-pg-kd-seed42", "arch": "adaptive-pg-kd", "checkpoint": args.checkpoint},
-        batch_size=args.batch_size,
-    )
-    net_b1, _ = load_model_strict(
-        {"name": "adaptive-pg-kd-seed42", "arch": "adaptive-pg-kd", "checkpoint": args.checkpoint},
-        batch_size=1,
-    )
+    spec = {
+        "name": os.path.splitext(os.path.basename(args.checkpoint))[0],
+        "arch": args.arch,
+        "checkpoint": args.checkpoint,
+        "allow_legacy_placeholder_remap": (args.arch == "binput-pg"),
+    }
+    net_batch, remap_info = load_model_strict(spec, batch_size=args.batch_size)
+    net_b1, _ = load_model_strict(spec, batch_size=1)
     net_batch.eval()
     net_b1.eval()
 
-    params, gate_mask = extract_folded_params(net_batch)
+    params, gate_mask = extract_folded_params(net_batch, arch=args.arch)
     packed_weights = pack_conv_weights(params)
     exported_header_sha256 = write_hls_headers(args.out_dir, params, packed_weights, gate_mask)
 
     fixwt_audit = audit_fixwt_headers(os.path.join(args.out_dir, "weights_fracnet_64.h"))
-    gate_integrity = verify_gate_integrity(os.path.join(args.out_dir, "gate_mask.cc"), net_batch)
+    gate_integrity = verify_gate_integrity(os.path.join(args.out_dir, "gate_mask.cc"), net_batch, arch=args.arch)
 
-    abort_main = args.num_images <= 100
+    abort_main = (args.num_images <= 100) and (args.arch != "binput-pg")
     golden_summary, verify_summary = _run_golden_and_verify(
         net_batch,
         net_b1,
@@ -968,6 +1005,7 @@ def main():
         tol=args.tol,
         linear_rel_tol=args.linear_rel_tol,
         abort_on_fail=abort_main,
+        arch=args.arch,
     )
 
     loader_probe = make_test_loader(args.data_dir, normalize_inputs=False, batch_size=1, drop_last=False)
@@ -988,11 +1026,14 @@ def main():
             tol=args.tol,
             linear_rel_tol=args.linear_rel_tol,
             abort_on_fail=False,
+            arch=args.arch,
         )
         n1000_section = {"golden": g1000, "roundtrip_verification": v1000}
 
     off_tiles = int(sum(1 for t in range(0, 672, 16) if np.sum(gate_mask[t:t + 16] > 0.5) == 0))
     summary = {
+        "arch": args.arch,
+        "legacy_buffer_remap": remap_info,
         "checkpoint_basename": os.path.basename(args.checkpoint),
         "checkpoint_sha256": _file_sha256(args.checkpoint),
         "commit_hash": metrics_util.get_git_commit_hash(REPO_ROOT),

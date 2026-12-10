@@ -9,13 +9,14 @@
 using namespace std;
 
 int main(int argc, char **argv) {
-    string golden_dir = (argc > 1)
-        ? argv[1]
-        : "/home/somasai/Downloads/Adafracbnn/results/hls_export/golden";
-    int num_images = (argc > 2) ? atoi(argv[2]) : 100;
-    string out_logits_path = (argc > 3)
-        ? argv[3]
-        : "/home/somasai/Downloads/Adafracbnn/results/hls_csim/logits.bin";
+    if (argc < 4) {
+        cerr << "Usage: " << argv[0]
+             << " <golden_dir> <num_images> <out_logits_path>" << endl;
+        return 1;
+    }
+    string golden_dir = argv[1];
+    int num_images = atoi(argv[2]);
+    string out_logits_path = argv[3];
 
     string input_path = golden_dir + "/conv1_input.bin";
     string labels_path = golden_dir + "/labels.bin";

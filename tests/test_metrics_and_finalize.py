@@ -117,6 +117,55 @@ def test_export_hls_data_bn_folding_packing_and_roundtrip(tmp_path):
     assert gi["hard_gates_match_checkpoint"] is True
 
 
+def test_export_hls_data_binput_pg_roundtrip(tmp_path):
+    import numpy as np
+
+    torch.manual_seed(456)
+    net = resnet20(batch_size=4, num_gpus=1, adaptive_pg=False)
+    with torch.no_grad():
+        for name, mod in net.named_modules():
+            if isinstance(mod, torch.nn.BatchNorm2d):
+                mod.weight.uniform_(0.02, 0.05) if name == "bn1" else mod.weight.uniform_(0.3, 0.8)
+                mod.bias.uniform_(-0.2, 0.2)
+                mod.running_mean.uniform_(-1.0, 1.0)
+                mod.running_var.uniform_(50.0, 200.0) if name == "bn1" else mod.running_var.uniform_(1.0, 10.0)
+    net.eval()
+
+    params, gate_mask = extract_folded_params(net, arch="binput-pg")
+    assert np.all(gate_mask == 0.0)
+    assert gate_mask.shape == (672,)
+    packed = pack_conv_weights(params)
+    out_dir = tmp_path / "src_pg"
+    golden_dir = tmp_path / "golden_pg"
+    golden_dir.mkdir()
+    write_hls_headers(str(out_dir), params, packed, gate_mask)
+
+    imgs = torch.rand(4, 3, 32, 32)
+    with torch.no_grad():
+        encoded = (net.encoder(imgs).numpy() > 0.0).astype(np.uint8)
+        logits_b4 = net(imgs).numpy().astype(np.float32)
+        logits_b1 = np.concatenate([net(imgs[i:i + 1]).numpy().astype(np.float32) for i in range(4)], axis=0)
+    encoded.tofile(golden_dir / "conv1_input.bin")
+    logits_b1.tofile(golden_dir / "golden_logits_b1.bin")
+    logits_b4.tofile(golden_dir / "golden_logits_b100.bin")
+
+    res = verify_exported_hls_data(
+        str(out_dir),
+        str(golden_dir),
+        net_batch=net,
+        images=imgs,
+        tol=1e-5,
+        batch_size=4,
+        arch="binput-pg",
+    )
+    assert res["gates"]["gate_i_isolated_blocks"] == "pass"
+    assert res["gates"]["gate_ii_top1_100pct"] == "pass"
+    assert res["gates"]["gate_iii_end_to_end"] == "pass"
+    gi = verify_gate_integrity(str(out_dir / "gate_mask.cc"), net, arch="binput-pg")
+    assert gi["gates_on"] == 0
+    assert res["fragile_matched_variant_counts"] == {"batch1": 0, "batch100": 0}
+
+
 def test_effective_bits_and_off_tiles_synthetic():
     net = resnet20(batch_size=32, num_gpus=1, adaptive_pg=True, target_sparsity=0.15)
     net.set_temperature(1.0)

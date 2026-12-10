@@ -96,6 +96,16 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `hls/xcel-cifar10/source/bnn_tiled.cc`: Added an opt-in `#ifndef __SYNTHESIS__` `hls_dump_2bit_act` helper inside `hls_check_layer_entry` (active only when `HLS_ACT_DUMP_DIR` is set for images `0..3`) to dump the packed 2-bit activations after each `quant_and_pack`.
 - Verified flag-OFF equivalence via `vivado_hls -f csim_golden.tcl` (`HLS_CFLAGS=""`, `N=100`): byte-for-byte identical (`cmp -s`) output `logits_h22_flagoff_100.bin` vs Commit 16 (`logits_h21_100.bin`).
 
+## Commit 18: Phase H3 (`N=1000` / Widened Comparison / H3c Control Export) & Exporter/Harness Fixes
+- `hls/xcel-cifar10/source/tb_golden.cc`: Removed hardcoded home-directory path defaults; now requires `<golden_dir> <num_images> <out_logits_path>` (`argc >= 4`).
+- `scripts/export_hls_data.py`: Added `fragile_matched_variant_counts` (`N=1000` Ada-KD reads `14 batch1 / 8 batch100`) and `--arch {adaptive-pg-kd,adaptive-pg,binput-pg}` reusing `eval_full_test.load_model_strict` (`encoder.placeholder -> encoder.template` remap) and threshold-PG NumPy reference for `binput-pg`.
+- `tests/test_metrics_and_finalize.py`: Added `test_export_hls_data_binput_pg_roundtrip` (`29 passed in 136.08s` across full suite).
+- `reports/hls_golden_manifest.json`, `reports/hls_golden_manifest_fracbnn.json`: Refreshed Ada-KD manifest with `fragile_matched_variant_counts` and recorded published FracBNN (`fracbnn-cifar10.pt`) control export (`FIX_WT` `0` saturated, `gate_mask` all zeros).
+- **H3 C-sim results (`vivado_hls 2019.2`):**
+  - Ada-KD seed42 `-DSTATIC_GATES`, as-shipped types (`FIX_FM_acc<16,9>`, `FIX_WT<12,4>`): `N=100` `91/100` (`94/100` top-1 agreement); `N=1000` `863/1000 (86.30%)` vs PyTorch `87.20%`, `907/1000` agreement, paired `b=34, c=43`, `drop=+0.90 pt` (`SE=0.88 pt`, 95% CI `[-0.82, +2.62] pt`), `475.401s` (`0.475 s/img`).
+  - Ada-KD seed42 `-DSTATIC_GATES`, widened (`FIX_FM_acc<20,9>`, `FIX_WT<16,4>` in scratch): `N=100` `85/100` (`91/100` agreement); `N=1000` `861/1000 (86.10%)`, `917/1000` agreement, paired `b=28, c=39`, `drop=+1.10 pt` (`SE=0.82 pt`, 95% CI `[-0.50, +2.70] pt`), `404.281s` (`0.404 s/img`). Neither passed `<= 0.5 pt` point-estimate drop.
+  - Published FracBNN control (`fracbnn-cifar10.pt`, `STATIC_GATES` OFF, `-DSW_TEST`, `N=100` in scratch): `91/100` (`100/100` agreement), stopped before H3c fixed-point runs because 2 non-fragile images exceeded `1e-3` (`#28: 0.0859`, `#70: 1.0058`), both confirmed via single-pixel `QuantSign` boundary flips at `-2.82e-7` / `-3.15e-7` from `0.0`.
+
 
 
 
