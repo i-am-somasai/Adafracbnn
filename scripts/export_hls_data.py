@@ -492,26 +492,12 @@ def export_golden_vectors(
     batch_size=100,
     num_layer_images=4,
     fragile_tol=1e-5,
+    chunk_size=0,
+    write_monolithic_conv1=True,
 ):
-    """Run PyTorch model (batch=100 and batch=1) on N images and export golden vectors."""
+    """Run PyTorch model (batch=batch_size and batch=1) on N images and export golden vectors."""
     os.makedirs(golden_dir, exist_ok=True)
     loader = make_test_loader(data_dir, normalize_inputs=False, batch_size=batch_size, drop_last=False)
-
-    all_images = []
-    all_labels = []
-    collected = 0
-    for imgs, lbls in loader:
-        need = min(num_images - collected, imgs.size(0))
-        all_images.append(imgs[:need])
-        all_labels.append(lbls[:need])
-        collected += need
-        if collected >= num_images:
-            break
-    if collected < num_images:
-        raise RuntimeError(f"Requested {num_images} images, only found {collected}")
-
-    images = torch.cat(all_images, dim=0)
-    labels = torch.cat(all_labels, dim=0)
 
     net_batch.eval()
     net_b1.eval()
@@ -523,40 +509,105 @@ def export_golden_vectors(
             layer_outputs[name] = out[:num_layer_images].detach().cpu().numpy()
         return fn
 
-    first_batch = images[:min(batch_size, num_images)]
-    hooks.append(net_batch.encoder.register_forward_hook(_hook("encoder")))
-    hooks.append(net_batch.conv1.register_forward_hook(_hook("conv1")))
-    hooks.append(net_batch.bn1.register_forward_hook(_hook("bn1")))
-    for l_idx in (1, 2, 3):
-        layer_seq = getattr(net_batch, f"layer{l_idx}")
-        for b_idx in (0, 1, 2):
-            blk = layer_seq[b_idx]
-            prefix = f"layer{l_idx}.{b_idx}"
-            for sub in ("conv1", "bn1", "rprelu1", "bn3", "conv2", "bn2", "rprelu2", "bn4"):
-                hooks.append(getattr(blk, sub).register_forward_hook(_hook(f"{prefix}.{sub}")))
-    hooks.append(net_batch.linear.register_forward_hook(_hook("linear")))
-    with torch.no_grad():
-        _ = net_batch(first_batch)
-    for h in hooks:
-        h.remove()
+    all_b1_chunks = []
+    all_b100_chunks = []
+    all_lbl_chunks = []
+    encoded_list = [] if write_monolithic_conv1 else None
+    all_images_for_verify = [] if write_monolithic_conv1 else None
 
-    encoded_list = []
-    logits_b100_list = []
-    with torch.no_grad():
-        for start in range(0, num_images, batch_size):
-            chunk = images[start:start + batch_size]
-            encoded_list.append((net_batch.encoder(chunk).cpu().numpy() > 0.0).astype(np.uint8))
-            logits_b100_list.append(net_batch(chunk).cpu().numpy().astype(np.float32))
-    encoded_bin = np.concatenate(encoded_list, axis=0)
-    logits_b100 = np.concatenate(logits_b100_list, axis=0)
+    chunk_buf_enc = []
+    chunk_buf_lbl = []
+    chunk_buf_b1 = []
+    chunk_buf_b100 = []
+    chunk_idx = 0
+    chunk_manifest = []
 
-    logits_b1_list = []
-    with torch.no_grad():
-        for i in range(num_images):
-            logits_b1_list.append(net_b1(images[i:i + 1]).cpu().numpy().astype(np.float32))
-    logits_b1 = np.concatenate(logits_b1_list, axis=0)
+    def _flush_chunk(c_idx):
+        if not chunk_buf_enc:
+            return
+        c_dir = os.path.join(golden_dir, "chunks", f"chunk_{c_idx:02d}")
+        os.makedirs(c_dir, exist_ok=True)
+        c_enc = np.concatenate(chunk_buf_enc, axis=0)
+        c_lbl = np.concatenate(chunk_buf_lbl, axis=0)
+        c_b1 = np.concatenate(chunk_buf_b1, axis=0)
+        c_b100 = np.concatenate(chunk_buf_b100, axis=0)
+        c_enc.tofile(os.path.join(c_dir, "conv1_input.bin"))
+        c_lbl.tofile(os.path.join(c_dir, "labels.bin"))
+        c_b1.tofile(os.path.join(c_dir, "golden_logits_b1.bin"))
+        c_b100.tofile(os.path.join(c_dir, "golden_logits_b100.bin"))
+        chunk_manifest.append({"chunk_id": c_idx, "num_images": int(c_lbl.shape[0]), "dir": f"chunks/chunk_{c_idx:02d}"})
+        chunk_buf_enc.clear()
+        chunk_buf_lbl.clear()
+        chunk_buf_b1.clear()
+        chunk_buf_b100.clear()
 
-    labels_u8 = labels.detach().cpu().numpy().astype(np.uint8)
+    collected = 0
+    captured_layers = False
+    for imgs, lbls in loader:
+        need = min(num_images - collected, imgs.size(0))
+        if need <= 0:
+            break
+        batch_imgs = imgs[:need]
+        batch_lbls = lbls[:need].detach().cpu().numpy().astype(np.uint8)
+
+        if not captured_layers:
+            hooks.append(net_batch.encoder.register_forward_hook(_hook("encoder")))
+            hooks.append(net_batch.conv1.register_forward_hook(_hook("conv1")))
+            hooks.append(net_batch.bn1.register_forward_hook(_hook("bn1")))
+            for l_idx in (1, 2, 3):
+                layer_seq = getattr(net_batch, f"layer{l_idx}")
+                for b_idx in (0, 1, 2):
+                    blk = layer_seq[b_idx]
+                    prefix = f"layer{l_idx}.{b_idx}"
+                    for sub in ("conv1", "bn1", "rprelu1", "bn3", "conv2", "bn2", "rprelu2", "bn4"):
+                        hooks.append(getattr(blk, sub).register_forward_hook(_hook(f"{prefix}.{sub}")))
+            hooks.append(net_batch.linear.register_forward_hook(_hook("linear")))
+
+        with torch.no_grad():
+            enc_batch = (net_batch.encoder(batch_imgs).cpu().numpy() > 0.0).astype(np.uint8)
+            logits_b100_batch = net_batch(batch_imgs).cpu().numpy().astype(np.float32)
+
+        if not captured_layers:
+            for h in hooks:
+                h.remove()
+            hooks.clear()
+            captured_layers = True
+
+        with torch.no_grad():
+            logits_b1_batch = np.concatenate(
+                [net_b1(batch_imgs[i:i + 1]).cpu().numpy().astype(np.float32) for i in range(need)],
+                axis=0,
+            )
+
+        all_lbl_chunks.append(batch_lbls)
+        all_b1_chunks.append(logits_b1_batch)
+        all_b100_chunks.append(logits_b100_batch)
+        if write_monolithic_conv1:
+            encoded_list.append(enc_batch)
+            all_images_for_verify.append(batch_imgs)
+        if chunk_size > 0:
+            chunk_buf_enc.append(enc_batch)
+            chunk_buf_lbl.append(batch_lbls)
+            chunk_buf_b1.append(logits_b1_batch)
+            chunk_buf_b100.append(logits_b100_batch)
+            if sum(x.shape[0] for x in chunk_buf_lbl) >= chunk_size:
+                _flush_chunk(chunk_idx)
+                chunk_idx += 1
+
+        collected += need
+        if collected >= num_images:
+            break
+
+    if collected < num_images:
+        raise RuntimeError(f"Requested {num_images} images, only found {collected}")
+    if chunk_size > 0 and chunk_buf_lbl:
+        _flush_chunk(chunk_idx)
+
+    labels_u8 = np.concatenate(all_lbl_chunks, axis=0)
+    logits_b1 = np.concatenate(all_b1_chunks, axis=0)
+    logits_b100 = np.concatenate(all_b100_chunks, axis=0)
+    images = torch.cat(all_images_for_verify, dim=0) if write_monolithic_conv1 else None
+
     b1_vs_b100 = np.max(np.abs(logits_b1 - logits_b100), axis=1)
     fragile_indices = [int(i) for i in range(num_images) if float(b1_vs_b100[i]) > fragile_tol]
     top1_b1 = np.argmax(logits_b1, axis=1)
@@ -564,7 +615,6 @@ def export_golden_vectors(
     top1_diff_indices = [int(i) for i in range(num_images) if top1_b1[i] != top1_b100[i]]
 
     files = {
-        "conv1_input.bin": os.path.join(golden_dir, "conv1_input.bin"),
         "labels.bin": os.path.join(golden_dir, "labels.bin"),
         "golden_logits_b1.bin": os.path.join(golden_dir, "golden_logits_b1.bin"),
         "golden_logits_b1.npy": os.path.join(golden_dir, "golden_logits_b1.npy"),
@@ -573,7 +623,13 @@ def export_golden_vectors(
         "golden_labels.npy": os.path.join(golden_dir, "golden_labels.npy"),
         "golden_layers.npz": os.path.join(golden_dir, "golden_layers.npz"),
     }
-    encoded_bin.tofile(files["conv1_input.bin"])
+    if write_monolithic_conv1:
+        encoded_bin = np.concatenate(encoded_list, axis=0)
+        files["conv1_input.bin"] = os.path.join(golden_dir, "conv1_input.bin")
+        encoded_bin.tofile(files["conv1_input.bin"])
+        enc_shape = list(encoded_bin.shape)
+    else:
+        enc_shape = [int(num_images), 96, 32, 32]
     labels_u8.tofile(files["labels.bin"])
     logits_b1.tofile(files["golden_logits_b1.bin"])
     np.save(files["golden_logits_b1.npy"], logits_b1)
@@ -583,7 +639,7 @@ def export_golden_vectors(
     np.savez(files["golden_layers.npz"], **layer_outputs)
 
     file_sha256 = {name: _file_sha256(path) for name, path in sorted(files.items())}
-    return {
+    out_meta = {
         "num_images": int(num_images),
         "batch_size_batched": int(batch_size),
         "num_layer_images": int(num_layer_images),
@@ -594,11 +650,14 @@ def export_golden_vectors(
         "b1_vs_b100_fragile_indices": fragile_indices,
         "top1_diff_b1_vs_b100_count": len(top1_diff_indices),
         "top1_diff_b1_vs_b100_indices": top1_diff_indices,
-        "encoded_shape": list(encoded_bin.shape),
+        "encoded_shape": enc_shape,
         "logits_shape": list(logits_b100.shape),
         "layer_keys": sorted(layer_outputs.keys()),
         "golden_file_sha256": file_sha256,
-    }, images
+    }
+    if chunk_manifest:
+        out_meta["chunks"] = chunk_manifest
+    return out_meta, images
 
 
 def _parse_c_float_array(text, var_name):
@@ -925,7 +984,10 @@ def _run_golden_and_verify(
     linear_rel_tol,
     abort_on_fail,
     arch="adaptive-pg-kd",
+    skip_numpy_gates=False,
+    chunk_size=0,
 ):
+    write_mono = not (chunk_size > 0 and skip_numpy_gates)
     golden_summary, images = export_golden_vectors(
         net_batch,
         net_b1,
@@ -935,7 +997,22 @@ def _run_golden_and_verify(
         batch_size=batch_size,
         num_layer_images=num_layer_images,
         fragile_tol=tol,
+        chunk_size=chunk_size,
+        write_monolithic_conv1=write_mono,
     )
+    if skip_numpy_gates:
+        verify_summary = {
+            "status": "skipped",
+            "gates": {
+                "gate_i_isolated_blocks": "skipped",
+                "gate_ii_top1_100pct": "skipped",
+                "gate_iii_end_to_end": "skipped",
+            },
+        }
+        golden_summary["fragile_union_count"] = golden_summary["b1_vs_b100_fragile_count"]
+        golden_summary["fragile_union_indices"] = golden_summary["b1_vs_b100_fragile_indices"]
+        return golden_summary, verify_summary
+
     verify_summary = verify_exported_hls_data(
         out_dir,
         golden_dir,
@@ -970,6 +1047,8 @@ def main():
     parser.add_argument("--num_images", type=int, default=100)
     parser.add_argument("--batch_size", type=int, default=100)
     parser.add_argument("--num_layer_images", type=int, default=4)
+    parser.add_argument("--chunk_size", type=int, default=0, help="Optional conv1_input chunk size (e.g. 1000) under chunks/chunk_XX/.")
+    parser.add_argument("--skip_numpy_gates", action="store_true", help="Skip NumPy verification gates and record them as 'skipped'.")
     parser.add_argument("--tol", type=float, default=1e-5)
     parser.add_argument("--linear_rel_tol", type=float, default=1e-5)
     args = parser.parse_args()
@@ -992,7 +1071,8 @@ def main():
     fixwt_audit = audit_fixwt_headers(os.path.join(args.out_dir, "weights_fracnet_64.h"))
     gate_integrity = verify_gate_integrity(os.path.join(args.out_dir, "gate_mask.cc"), net_batch, arch=args.arch)
 
-    abort_main = (args.num_images <= 100) and (args.arch != "binput-pg")
+    skip_gates = args.skip_numpy_gates or (args.num_images > 1000)
+    abort_main = (args.num_images <= 100) and (args.arch != "binput-pg") and (not skip_gates)
     golden_summary, verify_summary = _run_golden_and_verify(
         net_batch,
         net_b1,
@@ -1006,6 +1086,8 @@ def main():
         linear_rel_tol=args.linear_rel_tol,
         abort_on_fail=abort_main,
         arch=args.arch,
+        skip_numpy_gates=skip_gates,
+        chunk_size=args.chunk_size,
     )
 
     loader_probe = make_test_loader(args.data_dir, normalize_inputs=False, batch_size=1, drop_last=False)

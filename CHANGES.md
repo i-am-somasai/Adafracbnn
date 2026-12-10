@@ -106,6 +106,16 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - Ada-KD seed42 `-DSTATIC_GATES`, widened (`FIX_FM_acc<20,9>`, `FIX_WT<16,4>` in scratch): `N=100` `85/100` (`91/100` agreement); `N=1000` `861/1000 (86.10%)`, `917/1000` agreement, paired `b=28, c=39`, `drop=+1.10 pt` (`SE=0.82 pt`, 95% CI `[-0.50, +2.70] pt`), `404.281s` (`0.404 s/img`). Neither passed `<= 0.5 pt` point-estimate drop.
   - Published FracBNN control (`fracbnn-cifar10.pt`, `STATIC_GATES` OFF, `-DSW_TEST`, `N=100` in scratch): `91/100` (`100/100` agreement), stopped before H3c fixed-point runs because 2 non-fragile images exceeded `1e-3` (`#28: 0.0859`, `#70: 1.0058`), both confirmed via single-pixel `QuantSign` boundary flips at `-2.82e-7` / `-3.15e-7` from `0.0`.
 
+## Commit 19: Stage 1 Full 10,000-Image Evaluation, H3c Controls, Original Semantics, & `QuantSign` Amplification Verification (`reports/`, `scripts/export_hls_data.py`)
+- `scripts/export_hls_data.py`: Added `--chunk_size`, `--skip_numpy_gates`, and automatic gate skip for `N > 1000` (`"skipped"` recorded in manifest) to export 10,000-image `conv1_input.bin` chunks and PyTorch `b1`/`b100` logits for Ada-KD seed42 (`87.14%` `b1`, `87.16%` `b100`, passing `87.16% +- 0.03 pt` gate) and published FracBNN (`89.10%` `b1`, `89.09%` `b100`).
+- `reports/hls_golden_manifest_fracbnn.json`: Documented single-pixel `QuantSign` boundary flip on `#72` (`layer2.1.bn3 (0,24,7,9)`, `gap=-1.987e-8` from `-2/3`, matching `1.91e-6` once flipped) alongside `#28`/`#70`, adding `#28, #70, #72` to `golden.fragile_union_indices`.
+- `reports/hls_stage1_report.json`, `reports/hls_golden_manifest_10000.json`, `reports/hls_golden_manifest_fracbnn_10000.json`:
+  - **Ada-KD seed42 (`-DSTATIC_GATES`, as-shipped `<16,9>/<12,4>`, `N=10,000`):** `8651/10000 (86.51%)` vs PyTorch `87.14%` `b1` / `87.16%` `b100`, `9153/10000` agreement, `b=320, c=383`, `drop=+0.63 pt` (`SE=0.27 pt`, 95% CI `[+0.11, +1.15] pt`, `investigate` band; NO stop triggered).
+  - **Published FracBNN (`STATIC_GATES OFF`, as-shipped `<16,9>/<12,4>`, `N=10,000`):** `8811/10000 (88.11%)` vs PyTorch `89.10%` `b1`, `9245/10000` agreement, `b=261, c=360`, `drop=+0.99 pt` (`SE=0.25 pt`, 95% CI `[+0.50, +1.48] pt`). `N=100`: `92/100` (`drop=-1.00 pt`, CI `[-5.38, +3.38] pt`); `N=1000`: `891/1000` (`drop=+0.10 pt`, CI `[-1.50, +1.70] pt`). Difference of drops `(Ada - Pub)` = `-0.36 pt` (`SE=0.36 pt`, 95% CI `[-1.07, +0.35] pt`, no evidence of a difference).
+  - **Ada-KD original-semantics (`STATIC_GATES OFF`, `N=1000`):** `744/1000 (74.40%)`, `758/1000` agreement, `b=38, c=166`, `drop=+12.80 pt` (`95% CI [+10.00, +15.60] pt`).
+  - **2-bit activation mismatch (`N=4`):** `-DSW_TEST` float is `0.0000%` across all 18 layers; widened `<20,9>/<16,4>` starts at `0.2243%` (`L00`) and climbs to `37.1155%` (`L17`); as-shipped starts at `3.7354%` (`L00`) and climbs to `39.3005%` (`L17`), confirming `QuantSign` step-noise amplification.
+  - **Negative assert check:** Vivado HLS `csim_design -O` appends trailing `-DNDEBUG` in `csim.mk` (disabling `assert`); without `-DNDEBUG` in scratch (`288->289`), `csim.exe` aborts cleanly (`SIGABRT`, exit `134`).
+
 
 
 
