@@ -13,11 +13,13 @@ extern int gate_idx;
 extern int enabled_gates_count;
 #ifndef __SYNTHESIS__
 #include <cassert>
+#include <cstdlib>
 extern bool hls_debug_log;
 extern int sim_msb_tile_calls;
 extern int sim_lsb_tile_calls;
 extern int sim_lsb_conv1_calls;
 extern int sim_lsb_gated_calls;
+extern int sim_lsb_skipped_calls;
 #endif
 
 // ------------------------------------------------------------------
@@ -150,7 +152,7 @@ void binary_conv3x3_tile(
 // ------------------------------------------------------------------
 // Precision-Gated (Adaptive PG) fractional convolution
 // ------------------------------------------------------------------
-inline void pg_conv3x3_tile(
+inline bool pg_conv3x3_tile(
         uint64 msb_inputs[WIDTH][WIDTH],
         uint64 lsb_inputs[WIDTH][WIDTH],
         const uint64 weights[OUT_CHANNEL_PARALLELISM][3][3],
@@ -192,6 +194,7 @@ inline void pg_conv3x3_tile(
     // --------------------------------------------------
     // Phase 2: LSB path (Adaptive PG)
     // --------------------------------------------------
+    bool any_gate_on = !use_gate_mask;
     for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
 #pragma HLS UNROLL
         if (use_gate_mask) {
@@ -202,32 +205,57 @@ inline void pg_conv3x3_tile(
             }
 #endif
             gate_idx++;
-            if (pg_enable) enabled_gates_count++;
+            if (pg_enable) {
+                enabled_gates_count++;
+                any_gate_on = true;
+            }
             switch_on[i] = pg_enable ? 1 : 0;
         } else {
             switch_on[i] = 1; // Always ON for Conv1
         }
     }
 
-#ifndef __SYNTHESIS__
-    if (use_gate_mask) {
-        sim_lsb_gated_calls++;
-    } else {
-        sim_lsb_conv1_calls++;
-        for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
-            assert(switch_on[i] == 1);
-        }
-    }
-    sim_lsb_tile_calls++;
+#ifdef STATIC_GATES
+    const bool run_lsb = any_gate_on;
+#else
+    const bool run_lsb = true;
 #endif
 
-    binary_conv3x3_tile(
-        lsb_inputs, weights, lsb_outputs,
-        msb_outputs,    // comparator (unused when switch_on=1)
-        threshold,      // threshold (unused when switch_on=1)
-        switch_on,
-        c_in, in_channels, H_fmap_out
-    );
+    if (run_lsb) {
+#ifndef __SYNTHESIS__
+        if (use_gate_mask) {
+            sim_lsb_gated_calls++;
+        } else {
+            sim_lsb_conv1_calls++;
+            for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
+                assert(switch_on[i] == 1);
+            }
+        }
+        sim_lsb_tile_calls++;
+#endif
+
+        binary_conv3x3_tile(
+            lsb_inputs, weights, lsb_outputs,
+            msb_outputs,    // comparator (unused when switch_on=1)
+            threshold,      // threshold (unused when switch_on=1)
+            switch_on,
+            c_in, in_channels, H_fmap_out
+        );
+    } else {
+#ifndef __SYNTHESIS__
+        sim_lsb_skipped_calls++;
+        if (std::getenv("HLS_POISON_OUT_BUF_T1")) {
+            for (int ch = 0; ch < CHANNEL_OUT_T; ch++) {
+                for (int r = 0; r < WIDTH; r++) {
+                    for (int c = 0; c < WIDTH; c++) {
+                        lsb_outputs[ch][r][c] = (int16)0x5A5A;
+                    }
+                }
+            }
+        }
+#endif
+    }
+    return run_lsb;
 }
 
 #endif // PGCONV_H

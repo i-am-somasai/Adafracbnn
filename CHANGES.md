@@ -116,6 +116,15 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - **2-bit activation mismatch (`N=4`):** `-DSW_TEST` float is `0.0000%` across all 18 layers; widened `<20,9>/<16,4>` starts at `0.2243%` (`L00`) and climbs to `37.1155%` (`L17`); as-shipped starts at `3.7354%` (`L00`) and climbs to `39.3005%` (`L17`), confirming `QuantSign` step-noise amplification.
   - **Negative assert check:** Vivado HLS `csim_design -O` appends trailing `-DNDEBUG` in `csim.mk` (disabling `assert`); without `-DNDEBUG` in scratch (`288->289`), `csim.exe` aborts cleanly (`SIGABRT`, exit `134`).
 
+## Commit 20: Phase H2.3 Tile-Aligned LSB Skipping (`pgconv.h`, `layer.h`, `bnn_tiled.cc`)
+- `hls/xcel-cifar10/source/pgconv.h`: Updated `pg_conv3x3_tile` to return `bool lsb_active`, computing `any_gate_on` across the unrolled 16-lane gate check and bypassing the Phase 2 `binary_conv3x3_tile` call outside its pipelined loop when `#ifdef STATIC_GATES` and `!any_gate_on`. Added `sim_lsb_skipped_calls` counter and opt-in `HLS_POISON_OUT_BUF_T1` garbage-fill check under `#ifndef __SYNTHESIS__`.
+- `hls/xcel-cifar10/source/layer.h`: Added `bool lsb_active = true` parameter to `bn_relu_shortcut` to mux `(int16)0` cleanly when a tile's LSB pass is skipped, preventing stale reads of `out_buf_t1`.
+- `hls/xcel-cifar10/source/bnn_tiled.cc`: Captured `lsb_active` at all 18 gated `pg_conv3x3_tile` -> `bn_relu_shortcut` call sites and asserted `msb=45, lsb=31 (conv1=3 gated=28 skipped=14)` under `STATIC_GATES` and `lsb=45 (skipped=0)` with `STATIC_GATES` OFF.
+- **Verification (`vivado_hls 2019.2` C-sim):**
+  - `STATIC_GATES` ON (`N=100` clean & `HLS_POISON_OUT_BUF_T1=1` garbage fill): `lsb=31 (conv1=3 gated=28 skipped=14)`, byte-identical (`cmp -s`) to Commit `8b361d0` (`logits_h3b_fix_100.bin`).
+  - `STATIC_GATES` ON (`N=1000`): `863/1000`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h3b_fix_1000.bin`).
+  - `STATIC_GATES` OFF (`N=100`): `lsb=45 (conv1=3 gated=42 skipped=0)`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h22_flagoff_100.bin`).
+
 
 
 

@@ -95,7 +95,8 @@ void bn_relu_shortcut(
 		int stride,
 		int channel_tile,
 		int H_fmap,
-		int out_channels
+		int out_channels,
+		bool lsb_active = true
 )
 {
 	FIX_FM_acc out_feature_t0[BN_CHANNEL_PARALLELISM];
@@ -114,7 +115,7 @@ void bn_relu_shortcut(
 			// Merge Tile
 			for (int ch_offset=0; ch_offset<BN_CHANNEL_PARALLELISM; ch_offset++){
 				out_feature_t0[ch_offset] = block_t0[ch_offset][i*stride+1][j*stride+1];
-				out_feature_t1[ch_offset] = block_t1[ch_offset][i*stride+1][j*stride+1];
+				out_feature_t1[ch_offset] = lsb_active ? block_t1[ch_offset][i*stride+1][j*stride+1] : (int16)0;
 			}
 			for (int ch_offset=0; ch_offset<BN_CHANNEL_PARALLELISM; ch_offset++){
 				out_feature_t0[ch_offset] *= msb_scale;
