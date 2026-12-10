@@ -18,12 +18,14 @@ int sim_lsb_conv1_skipped_calls = 0;
 int sim_lsb_gated_calls = 0;
 int sim_lsb_skipped_calls = 0;
 static int sim_call_count = 0;
+#ifndef BASELINE_NO_GATE
 static int sim_prev_enabled = 0;
 static const int kExpectedLayerOn[18] = {
     10, 10, 6, 8, 6, 8,
     4, 10, 5, 7, 7, 7,
     0, 7, 6, 4, 1, 0
 };
+#endif
 static inline void hls_dump_2bit_act(
     int layer_idx,
     const uint64 msb_fmap[3][WIDTH][WIDTH],
@@ -56,21 +58,27 @@ static inline void hls_check_layer_entry(
     int H_fmap_in,
     int in_channels
 ) {
+#ifndef BASELINE_NO_GATE
     assert(gate_idx == expected_offset);
     if (layer_idx > 0) {
         assert((enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[layer_idx - 1]);
     }
     sim_prev_enabled = enabled_gates_count;
+#else
+    (void)expected_offset;
+#endif
     hls_dump_2bit_act(layer_idx, msb_fmap, H_fmap_in, in_channels);
 }
 #endif
 
 
+#ifndef BASELINE_NO_GATE
 // --------------------------------------------------
 // Global gate pointer for Adaptive PG
 // --------------------------------------------------
 int gate_idx = 0;
 int enabled_gates_count = 0;
+#endif
 
 //--------------------
 //  Top Function 
@@ -80,9 +88,11 @@ void FracNet_T(
         float output[10]
 )
 {
+#ifndef BASELINE_NO_GATE
     // 🔴 REQUIRED: reset gate index ONCE per inference
     gate_idx = 0;
     enabled_gates_count = 0;
+#endif
 
 #ifndef __SYNTHESIS__
     hls_debug_log = (sim_call_count == 0);
@@ -93,7 +103,9 @@ void FracNet_T(
     sim_lsb_conv1_skipped_calls = 0;
     sim_lsb_gated_calls = 0;
     sim_lsb_skipped_calls = 0;
+#ifndef BASELINE_NO_GATE
     sim_prev_enabled = 0;
+#endif
     if (hls_debug_log) {
         cout << "Hardware: Starting FracNet_T" << endl;
     }
@@ -877,18 +889,49 @@ void FracNet_T(
 	}
 
 #ifndef __SYNTHESIS__
+    assert(sim_msb_tile_calls == 45);
+#ifdef KEEP_CONV1_LSB
+    assert(sim_lsb_conv1_calls == 3);
+    assert(sim_lsb_conv1_skipped_calls == 0);
+#else
+    assert(sim_lsb_conv1_calls == 0);
+    assert(sim_lsb_conv1_skipped_calls == 3);
+#endif
+#ifdef BASELINE_NO_GATE
+    assert(sim_lsb_gated_calls == 42);
+    assert(sim_lsb_skipped_calls == 0);
+#ifdef KEEP_CONV1_LSB
+    assert(sim_lsb_tile_calls == 45);
+#else
+    assert(sim_lsb_tile_calls == 42);
+#endif
+    if (hls_debug_log) {
+        cout << "BASELINE_NO_GATE: zero gate_mask reads (constant-false gate path)" << endl;
+        cout << "Tile calls (per out_tile, in_group): msb=" << sim_msb_tile_calls
+             << " lsb=" << sim_lsb_tile_calls
+             << " (conv1=" << sim_lsb_conv1_calls
+             << " conv1_skipped=" << sim_lsb_conv1_skipped_calls
+             << " gated=" << sim_lsb_gated_calls
+             << " gated_skipped=" << sim_lsb_skipped_calls << ")" << endl;
+    }
+#else
     assert(gate_idx == 672);
     assert((enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[17]);
     assert(enabled_gates_count == 106);
-    assert(sim_msb_tile_calls == 45);
-    assert(sim_lsb_conv1_calls == 0);
-    assert(sim_lsb_conv1_skipped_calls == 3);
 #ifdef STATIC_GATES
+#ifdef KEEP_CONV1_LSB
+    assert(sim_lsb_tile_calls == 31);
+#else
     assert(sim_lsb_tile_calls == 28);
+#endif
     assert(sim_lsb_gated_calls == 28);
     assert(sim_lsb_skipped_calls == 14);
 #else
+#ifdef KEEP_CONV1_LSB
+    assert(sim_lsb_tile_calls == 45);
+#else
     assert(sim_lsb_tile_calls == 42);
+#endif
     assert(sim_lsb_gated_calls == 42);
     assert(sim_lsb_skipped_calls == 0);
 #endif
@@ -901,6 +944,7 @@ void FracNet_T(
              << " gated=" << sim_lsb_gated_calls
              << " gated_skipped=" << sim_lsb_skipped_calls << ")" << endl;
     }
+#endif
 #endif
 
 }

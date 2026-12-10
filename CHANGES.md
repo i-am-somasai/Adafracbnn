@@ -140,6 +140,16 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `Published FracBNN STATIC_GATES OFF` (scratch): `N=100` (clean & poisoned, `92/100`, `msb=45 lsb=42 conv1_skipped=3 gated=42 gated_skipped=0`, `cmp -s` vs `logits_h3c_fix_100.bin`) and `N=1000` (`891/1000`, `cmp -s` vs `logits_h3c_fix_1000.bin`).
 - `reports/hls_stage1_report.json`: Recomputed `Ada - Published` drop difference using unrounded SEs (`sqrt(b+c)/N`: `diff = -0.36 pt`, `SE = 0.36 pt`, `95% CI = [-1.07, +0.35] pt`), fixing the rounded-SE CI `[-1.09, +0.37]`, and added reproducible scale-normalized margin disagreement (`margin / global_logit_std`) bins `[0,0.25) / [0.25,0.5) / [0.5,1) / [1,1.5) / [1.5,inf)`: Ada `43.37% / 22.20% / 7.20% / 0.70% / 0.02%`, Published `39.47% / 13.15% / 1.77% / 0.05% / 0.00%`.
 
+## Commit 23: Stage 3D Fair Baseline Build (`BASELINE_NO_GATE` + `KEEP_CONV1_LSB` toggle) (`pgconv.h`, `bnn_tiled.cc`)
+- `hls/xcel-cifar10/source/pgconv.h`: Added `-DBASELINE_NO_GATE` compile-time mode (enforced mutually exclusive with `-DSTATIC_GATES` via `#error`). Omits `gate_mask.h`, `gate_idx`, `enabled_gates_count`, `% 672`, and all `gate_mask[...]` ROM reads / float comparators, setting `switch_on[i] = 0` on gated layers so only original FracBNN per-pixel PG thresholding runs. Added opt-in `-DKEEP_CONV1_LSB` flag to re-enable Conv1's unused Phase 2 LSB pass (`run_lsb = true`, `switch_on[i] = 1` on Conv1) for an original-FracBNN-like comparison while sharing H2.5 by default.
+- `hls/xcel-cifar10/source/bnn_tiled.cc`: Guarded `gate_idx` / `enabled_gates_count` / `kExpectedLayerOn` declarations and resets under `#ifndef BASELINE_NO_GATE`, keeping live assertions (`#undef NDEBUG`) active on `sim_msb_tile_calls`, `sim_lsb_tile_calls`, `sim_lsb_conv1_calls`, `sim_lsb_conv1_skipped_calls`, `sim_lsb_gated_calls`, and `sim_lsb_skipped_calls`.
+- **Verification (`vivado_hls 2019.2` C-sim, live assertions, Published `fracbnn-cifar10.pt` scratch headers):**
+  - Mutual exclusivity: `-DBASELINE_NO_GATE -DSTATIC_GATES` failed compilation with `#error "BASELINE_NO_GATE and STATIC_GATES are mutually exclusive"` (exit `1`).
+  - `Published FracBNN -DBASELINE_NO_GATE` `N=100` (clean & `HLS_POISON_OUT_BUF_T1=1` poisoned) and `-DBASELINE_NO_GATE -DKEEP_CONV1_LSB` `N=100`: `92/100`, all byte-identical (`cmp -s`) to `logits_h3c_fix_100.bin`; counters `msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)` (`lsb=45 conv1=3` under `-DKEEP_CONV1_LSB`).
+  - `Published FracBNN -DBASELINE_NO_GATE` `N=1000`: `891/1000` (`89.1%`), `0` assertion errors, byte-identical (`cmp -s`) to `logits_h3c_fix_1000.bin` (`7m46s`).
+  - `Ada-KD -DSTATIC_GATES` `N=100`: `91/100`, unaffected (`cmp -s` vs `logits_h3b_fix_100.bin`).
+
+
 
 
 

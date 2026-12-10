@@ -1,16 +1,24 @@
 #ifndef PGCONV_H
 #define PGCONV_H
 
+#if defined(BASELINE_NO_GATE) && defined(STATIC_GATES)
+#error "BASELINE_NO_GATE and STATIC_GATES are mutually exclusive"
+#endif
+
 #include "typedefs.h"
 #include "dimension_def.h"
+#ifndef BASELINE_NO_GATE
 #include "gate_mask.h"   // 🔴 Adaptive PG gate mask
+#endif
 #include <iostream>
 
 using namespace std;
 
+#ifndef BASELINE_NO_GATE
 // Forward declaration of global gate index (defined in bnn_tiled.cc)
 extern int gate_idx;
 extern int enabled_gates_count;
+#endif
 #ifndef __SYNTHESIS__
 #undef NDEBUG
 #include <cassert>
@@ -194,8 +202,23 @@ inline bool pg_conv3x3_tile(
     );
 
     // --------------------------------------------------
-    // Phase 2: LSB path (Adaptive PG; Conv1 output unused by bn1)
+    // Phase 2: LSB path (Adaptive PG; Conv1 output unused by bn1 unless KEEP_CONV1_LSB)
     // --------------------------------------------------
+#ifdef BASELINE_NO_GATE
+    for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
+#pragma HLS UNROLL
+#ifdef KEEP_CONV1_LSB
+        switch_on[i] = use_gate_mask ? 0 : 1;
+#else
+        switch_on[i] = 0;
+#endif
+    }
+#ifdef KEEP_CONV1_LSB
+    const bool run_lsb = true;
+#else
+    const bool run_lsb = use_gate_mask;
+#endif
+#else
     bool any_gate_on = false;
     for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
 #pragma HLS UNROLL
@@ -213,15 +236,28 @@ inline bool pg_conv3x3_tile(
             }
             switch_on[i] = pg_enable ? 1 : 0;
         } else {
+#ifdef KEEP_CONV1_LSB
+            switch_on[i] = 1;
+#else
             switch_on[i] = 0;
+#endif
         }
     }
 
 #ifdef STATIC_GATES
+#ifdef KEEP_CONV1_LSB
+    const bool run_lsb = use_gate_mask ? any_gate_on : true;
+#else
     const bool run_lsb = use_gate_mask ? any_gate_on : false;
+#endif
+#else
+#ifdef KEEP_CONV1_LSB
+    const bool run_lsb = true;
 #else
     const bool run_lsb = use_gate_mask;
 #endif
+#endif
+#endif // BASELINE_NO_GATE
 
     if (run_lsb) {
 #ifndef __SYNTHESIS__
