@@ -11,6 +11,14 @@ using namespace std;
 // Forward declaration of global gate index (defined in bnn_tiled.cc)
 extern int gate_idx;
 extern int enabled_gates_count;
+#ifndef __SYNTHESIS__
+#include <cassert>
+extern bool hls_debug_log;
+extern int sim_msb_tile_calls;
+extern int sim_lsb_tile_calls;
+extern int sim_lsb_conv1_calls;
+extern int sim_lsb_gated_calls;
+#endif
 
 // ------------------------------------------------------------------
 // Popcount helper constants
@@ -166,6 +174,9 @@ inline void pg_conv3x3_tile(
         switch_on[i] = 1;
     }
 
+#ifndef __SYNTHESIS__
+    sim_msb_tile_calls++;
+#endif
     binary_conv3x3_tile(
         msb_inputs, weights, msb_outputs,
         lsb_outputs,    // comparator (unused here)
@@ -182,7 +193,9 @@ inline void pg_conv3x3_tile(
         if (use_gate_mask) {
             bool pg_enable = (gate_mask[gate_idx % 672] > 0.5f);
 #ifndef __SYNTHESIS__
-            std::cout << "gate[" << gate_idx << "] = " << gate_mask[gate_idx] << " -> " << pg_enable << std::endl;
+            if (hls_debug_log) {
+                std::cout << "gate[" << gate_idx << "] = " << gate_mask[gate_idx % 672] << " -> " << pg_enable << std::endl;
+            }
 #endif
             gate_idx++;
             if (pg_enable) enabled_gates_count++;
@@ -191,6 +204,18 @@ inline void pg_conv3x3_tile(
             switch_on[i] = 1; // Always ON for Conv1
         }
     }
+
+#ifndef __SYNTHESIS__
+    if (use_gate_mask) {
+        sim_lsb_gated_calls++;
+    } else {
+        sim_lsb_conv1_calls++;
+        for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
+            assert(switch_on[i] == 1);
+        }
+    }
+    sim_lsb_tile_calls++;
+#endif
 
     binary_conv3x3_tile(
         lsb_inputs, weights, lsb_outputs,

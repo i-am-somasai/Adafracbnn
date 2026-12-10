@@ -86,6 +86,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `hls/xcel-cifar10/source/{weights_fracnet_64.h,weights_tb.h,conv_weights.h,gate_mask.cc}`: Installed the KD (`model_adaptive-pg-kd_seed42.pt`) folded weights, thresholds, 45 packed 3x3 binary weight groups, and `gate_mask[672]` matching the original array signatures (`149/149` structural diff pass).
 - `hls/xcel-cifar10/source/{tb_golden.cc,csim_golden.tcl}`: Added a separate C-sim testbench and Vivado HLS Tcl driver (leaving `tb.cc` untouched) that feeds PyTorch-encoded `conv1_input.bin` (`[N][96][32][32]`) into `FracNet_T` and saves raw `float32[N][10]` logits. Baseline diagnostic on `N=100` before H2 fixes: `Total LSB masks used (enabled): 132 / 720`, top-1 accuracy `71/100`, PyTorch top-1 agreement `72/100`, max abs logit diff `20.867487` (caused by Conv1 shifting `gate_idx` by `+48` + OOB `gate_mask[672..719]` reads + threshold fallback).
 
+## Commit 16: Phase H2.1 Conv1 `use_gate_mask=false`, `% 672` Guard, and Gate/Tile Assertions (`bnn_tiled.cc`, `pgconv.h`)
+- `hls/xcel-cifar10/source/bnn_tiled.cc`: Changed all three `LOOP_Conv1` calls to `pg_conv3x3_tile(..., false)` so Conv1 does not consume 48 entries of `gate_mask[672]`; added `#ifndef __SYNTHESIS__` `hls_check_layer_entry` assertions checking the starting `gate_idx` offset (`0, 16, 32, 48, 64, 80, 96, 128, 160, 192, 224, 256, 288, 352, 416, 480, 544, 608`) and per-layer ON counts (`[10, 10, 6, 8, 6, 8, 4, 10, 5, 7, 7, 7, 0, 7, 6, 4, 1, 0]`) for all 18 gated convolutions plus final assertions (`gate_idx == 672`, `enabled_gates_count == 106`, `msb_tile_calls == 45`, `lsb_tile_calls == 45`, `lsb_conv1_calls == 3`, `lsb_gated_calls == 42`).
+- `hls/xcel-cifar10/source/pgconv.h`: Fixed debug print indexing to `gate_mask[gate_idx % 672]` (gated to first inference call under `#ifndef __SYNTHESIS__`), asserted `switch_on[0..15] == 1` when `use_gate_mask == false` (Conv1 is never skipped), and instrumented `(output tile, input group)` calls to `binary_conv3x3_tile`.
+- Verified via `vivado_hls -f csim_golden.tcl` (`N=100`, default `ap_fixed`, `STATIC_GATES` still OFF): 0 assertion errors, `Total LSB masks used (enabled): 106 / 672`, `Tile calls (per out_tile, in_group): msb=45 lsb=45 (conv1=3 gated=42)`, accuracy `74/100`.
+
 
 
 
