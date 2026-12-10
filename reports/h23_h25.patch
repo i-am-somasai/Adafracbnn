@@ -1,0 +1,541 @@
+diff --git a/hls/xcel-cifar10/source/bnn_tiled.cc b/hls/xcel-cifar10/source/bnn_tiled.cc
+index 1c0db7d..970c5f0 100644
+--- a/hls/xcel-cifar10/source/bnn_tiled.cc
++++ b/hls/xcel-cifar10/source/bnn_tiled.cc
+@@ -13,7 +13,9 @@ bool hls_debug_log = false;
+ int sim_msb_tile_calls = 0;
+ int sim_lsb_tile_calls = 0;
+ int sim_lsb_conv1_calls = 0;
++int sim_lsb_conv1_skipped_calls = 0;
+ int sim_lsb_gated_calls = 0;
++int sim_lsb_skipped_calls = 0;
+ static int sim_call_count = 0;
+ static int sim_prev_enabled = 0;
+ static const int kExpectedLayerOn[18] = {
+@@ -87,7 +89,9 @@ void FracNet_T(
+     sim_msb_tile_calls = 0;
+     sim_lsb_tile_calls = 0;
+     sim_lsb_conv1_calls = 0;
++    sim_lsb_conv1_skipped_calls = 0;
+     sim_lsb_gated_calls = 0;
++    sim_lsb_skipped_calls = 0;
+     sim_prev_enabled = 0;
+     if (hls_debug_log) {
+         cout << "Hardware: Starting FracNet_T" << endl;
+@@ -231,7 +235,7 @@ void FracNet_T(
+ 
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+                 layer1_0_conv1_threshold_fix[c_out],
+@@ -249,7 +253,7 @@ void FracNet_T(
+ 				layer1_0_rprelu1_shift_y_bias_fix[c_out],
+ 				layer1_0_rprelu1_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -262,7 +266,7 @@ void FracNet_T(
+ 	LOOP_layer1_0_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer1_0_conv2_threshold_fix[c_out],
+@@ -280,7 +284,7 @@ void FracNet_T(
+ 				layer1_0_rprelu2_shift_y_bias_fix[c_out],
+ 				layer1_0_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -293,7 +297,7 @@ void FracNet_T(
+ 	LOOP_layer1_1_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer1_1_conv1_threshold_fix[c_out],
+@@ -311,7 +315,7 @@ void FracNet_T(
+ 				layer1_1_rprelu1_shift_y_bias_fix[c_out],
+ 				layer1_1_rprelu1_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -324,7 +328,7 @@ void FracNet_T(
+ 	LOOP_layer1_1_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer1_1_conv2_threshold_fix[c_out],
+@@ -342,7 +346,7 @@ void FracNet_T(
+ 				layer1_1_rprelu2_shift_y_bias_fix[c_out],
+ 				layer1_1_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -355,7 +359,7 @@ void FracNet_T(
+ 	LOOP_layer1_2_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer1_2_conv1_threshold_fix[c_out],
+@@ -373,7 +377,7 @@ void FracNet_T(
+ 				layer1_2_rprelu1_shift_y_bias_fix[c_out],
+ 				layer1_2_rprelu1_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -386,7 +390,7 @@ void FracNet_T(
+ 	LOOP_layer1_2_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer1_2_conv2_threshold_fix[c_out],
+@@ -404,7 +408,7 @@ void FracNet_T(
+ 				layer1_2_rprelu2_shift_y_bias_fix[c_out],
+ 				layer1_2_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -435,7 +439,7 @@ void FracNet_T(
+ 
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_0_conv1_threshold_fix[c_out],
+@@ -453,7 +457,7 @@ void FracNet_T(
+ 				layer2_0_rprelu1_shift_y_bias_fix[c_out],
+ 				layer2_0_rprelu1_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -477,7 +481,7 @@ void FracNet_T(
+ 	LOOP_layer2_0_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_0_conv2_threshold_fix[c_out],
+@@ -495,7 +499,7 @@ void FracNet_T(
+ 				layer2_0_rprelu2_shift_y_bias_fix[c_out],
+ 				layer2_0_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -508,7 +512,7 @@ void FracNet_T(
+ 	LOOP_layer2_1_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_1_conv1_threshold_fix[c_out],
+@@ -527,7 +531,7 @@ void FracNet_T(
+ 				layer2_1_rprelu1_prelu_weight_fix[c_out],
+ 
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -540,7 +544,7 @@ void FracNet_T(
+ 	LOOP_layer2_1_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_1_conv2_threshold_fix[c_out],
+@@ -558,7 +562,7 @@ void FracNet_T(
+ 				layer2_1_rprelu2_shift_y_bias_fix[c_out],
+ 				layer2_1_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -571,7 +575,7 @@ void FracNet_T(
+ 	LOOP_layer2_2_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_2_conv1_threshold_fix[c_out],
+@@ -590,7 +594,7 @@ void FracNet_T(
+ 				layer2_2_rprelu1_prelu_weight_fix[c_out],
+ 
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -603,7 +607,7 @@ void FracNet_T(
+ 	LOOP_layer2_2_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer2_2_conv2_threshold_fix[c_out],
+@@ -621,7 +625,7 @@ void FracNet_T(
+ 				layer2_2_rprelu2_shift_y_bias_fix[c_out],
+ 				layer2_2_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -652,7 +656,7 @@ void FracNet_T(
+ 
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_0_conv1_threshold_fix[c_out],
+@@ -670,7 +674,7 @@ void FracNet_T(
+ 				layer3_0_rprelu1_shift_y_bias_fix[c_out],
+ 				layer3_0_rprelu1_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -694,7 +698,7 @@ void FracNet_T(
+ 	LOOP_layer3_0_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_0_conv2_threshold_fix[c_out],
+@@ -712,7 +716,7 @@ void FracNet_T(
+ 				layer3_0_rprelu2_shift_y_bias_fix[c_out],
+ 				layer3_0_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -725,7 +729,7 @@ void FracNet_T(
+ 	LOOP_layer3_1_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_1_conv1_threshold_fix[c_out],
+@@ -744,7 +748,7 @@ void FracNet_T(
+ 				layer3_1_rprelu1_prelu_weight_fix[c_out],
+ 
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -757,7 +761,7 @@ void FracNet_T(
+ 	LOOP_layer3_1_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_1_conv2_threshold_fix[c_out],
+@@ -775,7 +779,7 @@ void FracNet_T(
+ 				layer3_1_rprelu2_shift_y_bias_fix[c_out],
+ 				layer3_1_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -788,7 +792,7 @@ void FracNet_T(
+ 	LOOP_layer3_2_PGConv1:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_2_conv1_threshold_fix[c_out],
+@@ -807,7 +811,7 @@ void FracNet_T(
+ 				layer3_2_rprelu1_prelu_weight_fix[c_out],
+ 
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -820,7 +824,7 @@ void FracNet_T(
+ 	LOOP_layer3_2_PGConv2:
+ 	for (int c_out = 0; c_out < out_channels/OUT_CHANNEL_PARALLELISM; c_out ++) {
+ 		int c_in = 0;
+-		pg_conv3x3_tile(
++		bool lsb_active = pg_conv3x3_tile(
+ 				msb_fmap[c_in], msb_fmap[(c_in+1)%CHANNEL_IN], conv_weight_all[conv_weight_ptr],
+ 				out_buf_t0, out_buf_t1,
+ 				layer3_2_conv2_threshold_fix[c_out],
+@@ -838,7 +842,7 @@ void FracNet_T(
+ 				layer3_2_rprelu2_shift_y_bias_fix[c_out],
+ 				layer3_2_rprelu2_prelu_weight_fix[c_out],
+ 
+-				stride, c_out, H_fmap_out, out_channels
++				stride, c_out, H_fmap_out, out_channels, lsb_active
+ 		);
+ 	}
+ 
+@@ -876,15 +880,25 @@ void FracNet_T(
+     assert((enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[17]);
+     assert(enabled_gates_count == 106);
+     assert(sim_msb_tile_calls == 45);
+-    assert(sim_lsb_tile_calls == 45);
+-    assert(sim_lsb_conv1_calls == 3);
++    assert(sim_lsb_conv1_calls == 0);
++    assert(sim_lsb_conv1_skipped_calls == 3);
++#ifdef STATIC_GATES
++    assert(sim_lsb_tile_calls == 28);
++    assert(sim_lsb_gated_calls == 28);
++    assert(sim_lsb_skipped_calls == 14);
++#else
++    assert(sim_lsb_tile_calls == 42);
+     assert(sim_lsb_gated_calls == 42);
++    assert(sim_lsb_skipped_calls == 0);
++#endif
+     if (hls_debug_log) {
+         cout << "Total LSB masks used (enabled): " << enabled_gates_count << " / " << gate_idx << endl;
+         cout << "Tile calls (per out_tile, in_group): msb=" << sim_msb_tile_calls
+              << " lsb=" << sim_lsb_tile_calls
+              << " (conv1=" << sim_lsb_conv1_calls
+-             << " gated=" << sim_lsb_gated_calls << ")" << endl;
++             << " conv1_skipped=" << sim_lsb_conv1_skipped_calls
++             << " gated=" << sim_lsb_gated_calls
++             << " gated_skipped=" << sim_lsb_skipped_calls << ")" << endl;
+     }
+ #endif
+ 
+diff --git a/hls/xcel-cifar10/source/layer.h b/hls/xcel-cifar10/source/layer.h
+index 6967fa4..45b5833 100644
+--- a/hls/xcel-cifar10/source/layer.h
++++ b/hls/xcel-cifar10/source/layer.h
+@@ -95,7 +95,8 @@ void bn_relu_shortcut(
+ 		int stride,
+ 		int channel_tile,
+ 		int H_fmap,
+-		int out_channels
++		int out_channels,
++		bool lsb_active = true
+ )
+ {
+ 	FIX_FM_acc out_feature_t0[BN_CHANNEL_PARALLELISM];
+@@ -114,7 +115,7 @@ void bn_relu_shortcut(
+ 			// Merge Tile
+ 			for (int ch_offset=0; ch_offset<BN_CHANNEL_PARALLELISM; ch_offset++){
+ 				out_feature_t0[ch_offset] = block_t0[ch_offset][i*stride+1][j*stride+1];
+-				out_feature_t1[ch_offset] = block_t1[ch_offset][i*stride+1][j*stride+1];
++				out_feature_t1[ch_offset] = lsb_active ? block_t1[ch_offset][i*stride+1][j*stride+1] : (int16)0;
+ 			}
+ 			for (int ch_offset=0; ch_offset<BN_CHANNEL_PARALLELISM; ch_offset++){
+ 				out_feature_t0[ch_offset] *= msb_scale;
+diff --git a/hls/xcel-cifar10/source/pgconv.h b/hls/xcel-cifar10/source/pgconv.h
+index e544734..bdcc6dd 100644
+--- a/hls/xcel-cifar10/source/pgconv.h
++++ b/hls/xcel-cifar10/source/pgconv.h
+@@ -13,11 +13,14 @@ extern int gate_idx;
+ extern int enabled_gates_count;
+ #ifndef __SYNTHESIS__
+ #include <cassert>
++#include <cstdlib>
+ extern bool hls_debug_log;
+ extern int sim_msb_tile_calls;
+ extern int sim_lsb_tile_calls;
+ extern int sim_lsb_conv1_calls;
++extern int sim_lsb_conv1_skipped_calls;
+ extern int sim_lsb_gated_calls;
++extern int sim_lsb_skipped_calls;
+ #endif
+ 
+ // ------------------------------------------------------------------
+@@ -150,7 +153,7 @@ void binary_conv3x3_tile(
+ // ------------------------------------------------------------------
+ // Precision-Gated (Adaptive PG) fractional convolution
+ // ------------------------------------------------------------------
+-inline void pg_conv3x3_tile(
++inline bool pg_conv3x3_tile(
+         uint64 msb_inputs[WIDTH][WIDTH],
+         uint64 lsb_inputs[WIDTH][WIDTH],
+         const uint64 weights[OUT_CHANNEL_PARALLELISM][3][3],
+@@ -190,8 +193,9 @@ inline void pg_conv3x3_tile(
+     );
+ 
+     // --------------------------------------------------
+-    // Phase 2: LSB path (Adaptive PG)
++    // Phase 2: LSB path (Adaptive PG; Conv1 output unused by bn1)
+     // --------------------------------------------------
++    bool any_gate_on = false;
+     for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
+ #pragma HLS UNROLL
+         if (use_gate_mask) {
+@@ -202,32 +206,58 @@ inline void pg_conv3x3_tile(
+             }
+ #endif
+             gate_idx++;
+-            if (pg_enable) enabled_gates_count++;
++            if (pg_enable) {
++                enabled_gates_count++;
++                any_gate_on = true;
++            }
+             switch_on[i] = pg_enable ? 1 : 0;
+         } else {
+-            switch_on[i] = 1; // Always ON for Conv1
++            switch_on[i] = 0;
+         }
+     }
+ 
++#ifdef STATIC_GATES
++    const bool run_lsb = use_gate_mask ? any_gate_on : false;
++#else
++    const bool run_lsb = use_gate_mask;
++#endif
++
++    if (run_lsb) {
+ #ifndef __SYNTHESIS__
+-    if (use_gate_mask) {
+-        sim_lsb_gated_calls++;
+-    } else {
+-        sim_lsb_conv1_calls++;
+-        for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
+-            assert(switch_on[i] == 1);
++        if (use_gate_mask) {
++            sim_lsb_gated_calls++;
++        } else {
++            sim_lsb_conv1_calls++;
+         }
+-    }
+-    sim_lsb_tile_calls++;
++        sim_lsb_tile_calls++;
+ #endif
+ 
+-    binary_conv3x3_tile(
+-        lsb_inputs, weights, lsb_outputs,
+-        msb_outputs,    // comparator (unused when switch_on=1)
+-        threshold,      // threshold (unused when switch_on=1)
+-        switch_on,
+-        c_in, in_channels, H_fmap_out
+-    );
++        binary_conv3x3_tile(
++            lsb_inputs, weights, lsb_outputs,
++            msb_outputs,    // comparator (unused when switch_on=1)
++            threshold,      // threshold (unused when switch_on=1)
++            switch_on,
++            c_in, in_channels, H_fmap_out
++        );
++    } else {
++#ifndef __SYNTHESIS__
++        if (use_gate_mask) {
++            sim_lsb_skipped_calls++;
++        } else {
++            sim_lsb_conv1_skipped_calls++;
++        }
++        if (std::getenv("HLS_POISON_OUT_BUF_T1")) {
++            for (int ch = 0; ch < CHANNEL_OUT_T; ch++) {
++                for (int r = 0; r < WIDTH; r++) {
++                    for (int c = 0; c < WIDTH; c++) {
++                        lsb_outputs[ch][r][c] = (int16)0x5A5A;
++                    }
++                }
++            }
++        }
++#endif
++    }
++    return run_lsb;
+ }
+ 
+ #endif // PGCONV_H
+diff --git a/hls/xcel-cifar10/source/tb_golden.cc b/hls/xcel-cifar10/source/tb_golden.cc
+index 92747ff..598c6e5 100644
+--- a/hls/xcel-cifar10/source/tb_golden.cc
++++ b/hls/xcel-cifar10/source/tb_golden.cc
+@@ -9,13 +9,14 @@
+ using namespace std;
+ 
+ int main(int argc, char **argv) {
+-    string golden_dir = (argc > 1)
+-        ? argv[1]
+-        : "/home/somasai/Downloads/Adafracbnn/results/hls_export/golden";
+-    int num_images = (argc > 2) ? atoi(argv[2]) : 100;
+-    string out_logits_path = (argc > 3)
+-        ? argv[3]
+-        : "/home/somasai/Downloads/Adafracbnn/results/hls_csim/logits.bin";
++    if (argc < 4) {
++        cerr << "Usage: " << argv[0]
++             << " <golden_dir> <num_images> <out_logits_path>" << endl;
++        return 1;
++    }
++    string golden_dir = argv[1];
++    int num_images = atoi(argv[2]);
++    string out_logits_path = argv[3];
+ 
+     string input_path = golden_dir + "/conv1_input.bin";
+     string labels_path = golden_dir + "/labels.bin";
