@@ -52,6 +52,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 ## Commit 10: Local CIFAR-10 Dataset Reuse in `kaggle_run.ipynb`
 - `kaggle_run.ipynb`: Added automatic lookup in `/kaggle/input`, `/kaggle/working`, and `os.getcwd()` for an existing `cifar-10-batches-py` directory (symlinked into `DATA_DIR`) or `cifar-10-python.tar.gz` / `*cifar*10*.zip` archive (extracted into `DATA_DIR`) before training stages, avoiding redundant downloads when the dataset is uploaded locally.
 
+## Commit 11: Full 10,000-Image CIFAR-10 Test Evaluation (`scripts/eval_full_test.py`)
+- `scripts/eval_full_test.py`: Added CPU-compatible evaluation script that performs a mandatory 9,984-image (`batch_size=128`, `drop_last=True`) reproduction check before scoring all 10,000 CIFAR-10 test images (`batch_size=100`, `drop_last=False`) across `teacher`, `fracbnn-published`, `binput-pg-scratch`, `adaptive-pg`, `adaptive-pg-kd-seed42`, and `adaptive-pg-kd-seed43`, verifies adaptive gate metrics against saved training JSONs, validates and remaps the legacy `encoder.placeholder` buffer to `encoder.template` for `fracbnn-cifar10.pt` under `strict=True`, and writes `results/eval_full_test.json` and `reports/eval_full_test.json`.
+- `tests/test_eval_full_test.py`: Added CPU unit tests covering full-sample scoring without dropped batches, strict failure on missing/mismatched/tampered checkpoints, and bit-exact equivalence between the legacy `encoder.placeholder` thermometer encoding and `utils/quantization.py` `InputEncoder`.
+- `reports/eval_full_test.json`: Committed full 10,000-image evaluation JSON report (without `.pt` weights).
+
 
 
 

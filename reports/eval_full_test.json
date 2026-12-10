@@ -1,0 +1,186 @@
+{
+  "commit_hash": "760d453c15dffd546b3f48931d22d21bcdec9c13",
+  "torch_version": "2.2.0+cu121",
+  "device": "cpu",
+  "models": [
+    {
+      "model": "teacher",
+      "arch": "teacher",
+      "seed": 42,
+      "checkpoint": "model_teacher.pt",
+      "acc_9984": 92.07732371794872,
+      "acc_10000": 92.08,
+      "n_images": 10000,
+      "update_sparsity": null,
+      "gate_metrics": null
+    },
+    {
+      "model": "fracbnn-published",
+      "arch": "binput-pg",
+      "seed": null,
+      "checkpoint": "fracbnn-cifar10.pt",
+      "acc_9984": 89.09254807692308,
+      "acc_10000": 89.09,
+      "n_images": 10000,
+      "update_sparsity": 59.621059628441216,
+      "gate_metrics": null,
+      "source_url": "https://drive.google.com/file/d/19XJZc3na96Mbgg7wjEFuoPcuzb-xha-_/view",
+      "sha256": "2c990ab62bea9443046e63a97f80af4505b4db25260d7e93822cd509d4a4b8fc",
+      "legacy_buffer_remap": true,
+      "key_diff": {
+        "in_checkpoint_only": [
+          "encoder.placeholder"
+        ],
+        "in_model_only": [
+          "encoder.template"
+        ]
+      }
+    },
+    {
+      "model": "binput-pg-scratch",
+      "arch": "binput-pg",
+      "seed": null,
+      "checkpoint": "model_binput-pg.pt",
+      "acc_9984": 87.8104967948718,
+      "acc_10000": 87.82,
+      "n_images": 10000,
+      "update_sparsity": 48.1948409016927,
+      "gate_metrics": null
+    },
+    {
+      "model": "adaptive-pg",
+      "arch": "adaptive-pg",
+      "seed": 42,
+      "checkpoint": "model_adaptive-pg.pt",
+      "acc_9984": 86.2880608974359,
+      "acc_10000": 86.29,
+      "n_images": 10000,
+      "update_sparsity": 61.867559523809526,
+      "gate_metrics": {
+        "total_gate_channels": 672,
+        "overall_2bit_fraction": 0.1770833283662796,
+        "per_layer_2bit_fraction": {
+          "layer1.0.conv1": 0.5625,
+          "layer1.0.conv2": 0.5625,
+          "layer1.1.conv1": 0.5,
+          "layer1.1.conv2": 0.5625,
+          "layer1.2.conv1": 0.25,
+          "layer1.2.conv2": 0.6875,
+          "layer2.0.conv1": 0.25,
+          "layer2.0.conv2": 0.3125,
+          "layer2.1.conv1": 0.40625,
+          "layer2.1.conv2": 0.21875,
+          "layer2.2.conv1": 0.25,
+          "layer2.2.conv2": 0.1875,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 0.09375,
+          "layer3.1.conv1": 0.0625,
+          "layer3.1.conv2": 0.078125,
+          "layer3.2.conv1": 0.015625,
+          "layer3.2.conv2": 0.015625
+        },
+        "gate_logit_stats": {
+          "mean": -38.73259735107422,
+          "std": 43.72984313964844,
+          "min": -60.2103271484375,
+          "max": 60.4221305847168
+        },
+        "undecided_gate_fraction": 0.0029761905316263437,
+        "effective_bits": 1.2876838235294117,
+        "bit_op_weighted_2bit_fraction": 0.28768382352941174,
+        "off_16ch_tiles": 13,
+        "total_16ch_tiles": 42
+      }
+    },
+    {
+      "model": "adaptive-pg-kd-seed42",
+      "arch": "adaptive-pg-kd",
+      "seed": 42,
+      "checkpoint": "model_adaptive-pg-kd_seed42.pt",
+      "acc_9984": 87.15945512820512,
+      "acc_10000": 87.16,
+      "n_images": 10000,
+      "update_sparsity": 64.80654761904762,
+      "gate_metrics": {
+        "total_gate_channels": 672,
+        "overall_2bit_fraction": 0.1577380895614624,
+        "per_layer_2bit_fraction": {
+          "layer1.0.conv1": 0.625,
+          "layer1.0.conv2": 0.625,
+          "layer1.1.conv1": 0.375,
+          "layer1.1.conv2": 0.5,
+          "layer1.2.conv1": 0.375,
+          "layer1.2.conv2": 0.5,
+          "layer2.0.conv1": 0.125,
+          "layer2.0.conv2": 0.3125,
+          "layer2.1.conv1": 0.15625,
+          "layer2.1.conv2": 0.21875,
+          "layer2.2.conv1": 0.21875,
+          "layer2.2.conv2": 0.21875,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 0.109375,
+          "layer3.1.conv1": 0.09375,
+          "layer3.1.conv2": 0.0625,
+          "layer3.2.conv1": 0.015625,
+          "layer3.2.conv2": 0.0
+        },
+        "gate_logit_stats": {
+          "mean": -40.567787170410156,
+          "std": 41.66596984863281,
+          "min": -60.664119720458984,
+          "max": 61.4352912902832
+        },
+        "undecided_gate_fraction": 0.004464285913854837,
+        "effective_bits": 1.2628676470588236,
+        "bit_op_weighted_2bit_fraction": 0.26286764705882354,
+        "off_16ch_tiles": 14,
+        "total_16ch_tiles": 42
+      }
+    },
+    {
+      "model": "adaptive-pg-kd-seed43",
+      "arch": "adaptive-pg-kd",
+      "seed": 43,
+      "checkpoint": "model_adaptive-pg-kd_seed43.pt",
+      "acc_9984": 86.92908653846153,
+      "acc_10000": 86.93,
+      "n_images": 10000,
+      "update_sparsity": 70.98214285714286,
+      "gate_metrics": {
+        "total_gate_channels": 672,
+        "overall_2bit_fraction": 0.15625,
+        "per_layer_2bit_fraction": {
+          "layer1.0.conv1": 0.5,
+          "layer1.0.conv2": 0.6875,
+          "layer1.1.conv1": 0.4375,
+          "layer1.1.conv2": 0.375,
+          "layer1.2.conv1": 0.0625,
+          "layer1.2.conv2": 0.25,
+          "layer2.0.conv1": 0.1875,
+          "layer2.0.conv2": 0.3125,
+          "layer2.1.conv1": 0.25,
+          "layer2.1.conv2": 0.1875,
+          "layer2.2.conv1": 0.1875,
+          "layer2.2.conv2": 0.125,
+          "layer3.0.conv1": 0.03125,
+          "layer3.0.conv2": 0.125,
+          "layer3.1.conv1": 0.140625,
+          "layer3.1.conv2": 0.078125,
+          "layer3.2.conv1": 0.03125,
+          "layer3.2.conv2": 0.03125
+        },
+        "gate_logit_stats": {
+          "mean": -40.41145324707031,
+          "std": 41.8523063659668,
+          "min": -60.588409423828125,
+          "max": 61.73469924926758
+        },
+        "undecided_gate_fraction": 0.0014880952658131719,
+        "effective_bits": 1.228860294117647,
+        "bit_op_weighted_2bit_fraction": 0.22886029411764705,
+        "off_16ch_tiles": 7,
+        "total_16ch_tiles": 42
+      }
+    }
+  ]
+}
