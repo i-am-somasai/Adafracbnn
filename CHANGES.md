@@ -77,6 +77,10 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `H3b` (default `ap_fixed`, `STATIC_GATES`): on `N=100`, stop if top-1 agreement `< 95/100` or any disagreeing image has PyTorch margin `>= 3.0`; on `N=1000`, compare accuracy on the same 1,000 images against PyTorch's `87.20%` (`<= 0.5 pt` drop passes, `0.5-1.0` investigate, `> 1.0` fails). Report mean/max logit diffs (separating fragile vs non-fragile) and per-layer 2-bit activation mismatch rate on the first 4 images (ungated).
 - `reports/hls_golden_manifest.json`, `tests/test_metrics_and_finalize.py`: Updated manifest (with `N=100` + `N=1000`, header SHA-256s, `git hash-object` blob, `FIX_WT` audit, gate integrity) and unit tests.
 
+## Commit 14: Pristine HLS Working Copy (`hls/xcel-cifar10/`)
+- `.gitignore`: Added `!hls/**/*.h` exception so HLS header files are tracked while ignoring `hls/**/bnn.prj/`, `hls/**/.Xil/`, `hls/**/.srcs/`, `hls/**/bin/`, `hls/**/golden/`, `*.jou`, and `*.exe`.
+- `hls/xcel-cifar10/`, `hls/PROVENANCE.md`: Imported unmodified HLS source files and Tcl/Makefile scripts from `/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/` (commit `c390ee7`), excluding build directories, logs, binaries, and SSH key files.
+
 
 
 

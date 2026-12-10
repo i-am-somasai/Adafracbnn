@@ -19,5 +19,15 @@ checkpoints/
 *.pth
 *.bin
 *.h
+!hls/**/*.h
 *.zip
 *.log
+
+# HLS build outputs and golden binaries
+hls/**/bnn.prj/
+hls/**/.Xil/
+hls/**/.srcs/
+hls/**/bin/
+hls/**/golden/
+hls/**/*.jou
+hls/**/*.exe
