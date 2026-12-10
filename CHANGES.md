@@ -81,6 +81,11 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - `.gitignore`: Added `!hls/**/*.h` exception so HLS header files are tracked while ignoring `hls/**/bnn.prj/`, `hls/**/.Xil/`, `hls/**/.srcs/`, `hls/**/bin/`, `hls/**/golden/`, `*.jou`, and `*.exe`.
 - `hls/xcel-cifar10/`, `hls/PROVENANCE.md`: Imported unmodified HLS source files and Tcl/Makefile scripts from `/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/` (commit `c390ee7`), excluding build directories, logs, binaries, and SSH key files.
 
+## Commit 15: Exported KD Weights/Gates & Golden C-Sim Harness (`hls/xcel-cifar10/source/`)
+- `.gitignore`: Generalized `hls/**/bnn.prj/` to `hls/**/bnn*.prj/` to ignore the golden C-sim Vivado project directory `bnn_golden.prj/`.
+- `hls/xcel-cifar10/source/{weights_fracnet_64.h,weights_tb.h,conv_weights.h,gate_mask.cc}`: Installed the KD (`model_adaptive-pg-kd_seed42.pt`) folded weights, thresholds, 45 packed 3x3 binary weight groups, and `gate_mask[672]` matching the original array signatures (`149/149` structural diff pass).
+- `hls/xcel-cifar10/source/{tb_golden.cc,csim_golden.tcl}`: Added a separate C-sim testbench and Vivado HLS Tcl driver (leaving `tb.cc` untouched) that feeds PyTorch-encoded `conv1_input.bin` (`[N][96][32][32]`) into `FracNet_T` and saves raw `float32[N][10]` logits. Baseline diagnostic on `N=100` before H2 fixes: `Total LSB masks used (enabled): 132 / 720`, top-1 accuracy `71/100`, PyTorch top-1 agreement `72/100`, max abs logit diff `20.867487` (caused by Conv1 shifting `gate_idx` by `+48` + OOB `gate_mask[672..719]` reads + threshold fallback).
+
 
 
 

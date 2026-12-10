@@ -24,7 +24,7 @@ checkpoints/
 *.log
 
 # HLS build outputs and golden binaries
-hls/**/bnn.prj/
+hls/**/bnn*.prj/
 hls/**/.Xil/
 hls/**/.srcs/
 hls/**/bin/
