@@ -13,10 +13,12 @@ if REPO_ROOT not in sys.path:
 from model.fracbnn_cifar10 import fp_resnet20, resnet20  # noqa: E402
 from scripts.export_hls_data import (  # noqa: E402
     EXPECTED_LAYER_ORDER as EXPORT_LAYER_ORDER,
+    audit_fixwt_headers,
     extract_folded_params,
     fold_batchnorm,
     pack_conv_weights,
     verify_exported_hls_data,
+    verify_gate_integrity,
     write_hls_headers,
 )
 from scripts.finalize_budget import apply_topk_hard_gates  # noqa: E402
@@ -101,10 +103,18 @@ def test_export_hls_data_bn_folding_packing_and_roundtrip(tmp_path):
     res = verify_exported_hls_data(
         str(out_dir), str(golden_dir), net_batch=net, images=imgs, tol=1e-5, batch_size=4
     )
+    assert res["gates"]["gate_i_isolated_blocks"] == "pass"
+    assert res["gates"]["gate_ii_top1_100pct"] == "pass"
+    assert res["gates"]["gate_iii_end_to_end"] == "pass"
     assert res["top1_agreement_vs_b1_pct"] == 100.0
     assert res["top1_agreement_vs_b100_pct"] == 100.0
     assert res["max_end_to_end_min_err"] < 1e-5
     assert res["isolated_blocks"]["max_block_err"] < 1e-5
+
+    fixwt = audit_fixwt_headers(str(out_dir / "weights_fracnet_64.h"))
+    assert fixwt["total_saturated"] == 0
+    gi = verify_gate_integrity(str(out_dir / "gate_mask.cc"), net)
+    assert gi["hard_gates_match_checkpoint"] is True
 
 
 def test_effective_bits_and_off_tiles_synthetic():

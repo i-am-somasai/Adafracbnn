@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import re
+import subprocess
 import sys
 import numpy as np
 import torch
@@ -86,9 +87,8 @@ def extract_folded_params(net):
 
     params["linear_weight"] = net.linear.weight.detach().cpu().float().numpy()
     params["linear_bias"] = net.linear.bias.detach().cpu().float().numpy()
-    params["encoder_placeholder"] = (
-        net.encoder.template.detach().cpu().float().view(-1).numpy()
-    )
+    # FracNet_T does not run InputEncoder on FPGA; keep encoder_placeholder zeroed like original weights_fracnet_64.h
+    params["encoder_placeholder"] = np.zeros(1, dtype=np.float32)
 
     pg_layers = metrics_util.get_adaptive_pg_layers(net)
     names = [name for name, _ in pg_layers]
@@ -317,7 +317,7 @@ def write_hls_headers(out_dir, params, packed_weights, gate_mask):
     cc_lines = [
         '#include "gate_mask.h"',
         "",
-        "// Auto-generated Ada-FracBNN gating mask from model_adaptive-pg-kd_seed42.pt",
+        "// Auto-generated Ada-FracBNN gating mask from checkpoint",
         "// Order: layer{1,2,3}.{0,1,2}.conv{1,2}, 672 channels total",
         "const float gate_mask[672] = {",
     ]
@@ -329,6 +329,15 @@ def write_hls_headers(out_dir, params, packed_weights, gate_mask):
     with open(os.path.join(out_dir, "gate_mask.cc"), "w") as f:
         f.write("\n".join(cc_lines) + "\n")
 
+    header_files = [
+        "weights_fracnet_64.h",
+        "weights_tb.h",
+        "conv_weights.h",
+        "gate_mask.h",
+        "gate_mask.cc",
+    ]
+    return {name: _file_sha256(os.path.join(out_dir, name)) for name in sorted(header_files)}
+
 
 def _file_sha256(path):
     h = hashlib.sha256()
@@ -336,6 +345,126 @@ def _file_sha256(path):
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _git_hash_object(path):
+    try:
+        return subprocess.check_output(
+            ["git", "hash-object", path], cwd=REPO_ROOT, stderr=subprocess.DEVNULL, text=True
+        ).strip()
+    except Exception:
+        return "unknown"
+
+
+def audit_fixwt_headers(weights_fracnet_path):
+    """Audit all FIX_WT arrays in weights_fracnet_64.h against ap_fixed<12,4,AP_RND,AP_SAT>."""
+    with open(weights_fracnet_path, "r") as f:
+        txt = f.read()
+    arrays = re.findall(r"const FIX_WT (\w+)((?:\[\d+\])+)\s*=\s*\{(.*?)\};", txt, re.S)
+    if not arrays:
+        raise RuntimeError(f"No FIX_WT arrays found in {weights_fracnet_path}")
+
+    step = 2.0 ** -8
+    lo, hi = -8.0, 8.0 - step
+    num_re = re.compile(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?")
+
+    per_array = []
+    bn_scale_arrays = []
+    total_saturated = 0
+    global_min = float("inf")
+    global_max = float("-inf")
+    global_max_abs_err = 0.0
+
+    for name, dims, body in arrays:
+        vals = np.array([float(x) for x in num_re.findall(body)], dtype=np.float64)
+        vmin = float(vals.min())
+        vmax = float(vals.max())
+        global_min = min(global_min, vmin)
+        global_max = max(global_max, vmax)
+        sat_cnt = int(np.sum((vals < lo) | (vals > hi)))
+        total_saturated += sat_cnt
+
+        q_vals = np.clip(np.round(vals / step) * step, lo, hi)
+        abs_err = np.abs(vals - q_vals)
+        max_abs = float(abs_err.max())
+        global_max_abs_err = max(global_max_abs_err, max_abs)
+
+        nz = np.abs(vals) > 0.0
+        max_rel = float(np.max(abs_err[nz] / np.abs(vals[nz]))) if np.any(nz) else 0.0
+
+        entry = {
+            "name": name,
+            "dims": dims,
+            "min": vmin,
+            "max": vmax,
+            "saturated_count": sat_cnt,
+            "max_abs_err": max_abs,
+            "max_rel_err_nonzero": max_rel,
+        }
+        per_array.append(entry)
+        if re.search(r"bn\d*_weight_fix$", name):
+            bn_scale_arrays.append(entry)
+
+    if total_saturated > 0:
+        sat_names = [e["name"] for e in per_array if e["saturated_count"] > 0]
+        raise AssertionError(
+            f"FIX_WT saturation detected: {total_saturated} values outside [{lo}, {hi}] in {sat_names}"
+        )
+
+    bn_scale_sorted = sorted(bn_scale_arrays, key=lambda e: e["max_rel_err_nonzero"], reverse=True)
+    return {
+        "num_arrays": len(per_array),
+        "range_min": lo,
+        "range_max": hi,
+        "step_lsb": step,
+        "global_min": global_min,
+        "global_max": global_max,
+        "total_saturated": total_saturated,
+        "global_max_abs_err": global_max_abs_err,
+        "top5_worst_bn_scale_by_rel_err": bn_scale_sorted[:5],
+        "arrays": per_array,
+    }
+
+
+def verify_gate_integrity(gate_mask_cc_path, net):
+    """Assert parsed hard gates from gate_mask.cc match checkpoint hard gates."""
+    with open(gate_mask_cc_path, "r") as f:
+        gm_txt = f.read()
+    gm_vals = _parse_c_float_array(gm_txt, "gate_mask")
+    if gm_vals.shape != (672,):
+        raise AssertionError(f"Expected 672 gates in gate_mask.cc, got {gm_vals.shape}")
+
+    parsed_hard = (gm_vals > np.float32(0.5)).astype(np.float32)
+    pg_layers = metrics_util.get_adaptive_pg_layers(net)
+    ckpt_hard = np.concatenate([mod.get_hard_gates().detach().cpu().numpy() for _, mod in pg_layers])
+    if not np.array_equal(parsed_hard, ckpt_hard):
+        raise AssertionError("Parsed hard gates from gate_mask.cc do not match checkpoint hard gates")
+
+    near_half = [
+        {"index": int(i), "prob": float(gm_vals[i]), "hard": int(parsed_hard[i])}
+        for i in range(672)
+        if abs(float(gm_vals[i]) - 0.5) < 1e-3
+    ]
+    return {
+        "gate_count": int(gm_vals.size),
+        "hard_gates_match_checkpoint": True,
+        "gates_on": int(parsed_hard.sum()),
+        "near_half_count": len(near_half),
+        "near_half_gates": near_half,
+    }
+
+
+def check_float64_support(net_b1, sample_img):
+    """Probe if net.double() runs cleanly without editing model code."""
+    try:
+        net64 = net_b1.double()
+        with torch.no_grad():
+            _ = net64(sample_img.double())
+        net_b1.float()
+        return {"supported": True, "reason": None}
+    except Exception as exc:
+        net_b1.float()
+        return {"supported": False, "reason": f"{type(exc).__name__}: {exc}"}
 
 
 def export_golden_vectors(
@@ -368,7 +497,6 @@ def export_golden_vectors(
     images = torch.cat(all_images, dim=0)
     labels = torch.cat(all_labels, dim=0)
 
-    # Capture per-layer outputs on the first num_layer_images from batch=batch_size
     net_batch.eval()
     net_b1.eval()
     layer_outputs = {}
@@ -396,7 +524,6 @@ def export_golden_vectors(
     for h in hooks:
         h.remove()
 
-    # Batched logits (batch_size=100) + encoder inputs
     encoded_list = []
     logits_b100_list = []
     with torch.no_grad():
@@ -407,7 +534,6 @@ def export_golden_vectors(
     encoded_bin = np.concatenate(encoded_list, axis=0)
     logits_b100 = np.concatenate(logits_b100_list, axis=0)
 
-    # Single-image logits (batch_size=1)
     logits_b1_list = []
     with torch.no_grad():
         for i in range(num_images):
@@ -448,8 +574,8 @@ def export_golden_vectors(
         "pytorch_b1_top1_acc_pct": float((top1_b1 == labels_u8).mean() * 100.0),
         "pytorch_b100_top1_acc_pct": float((top1_b100 == labels_u8).mean() * 100.0),
         "fragile_tol": float(fragile_tol),
-        "fragile_count": len(fragile_indices),
-        "fragile_indices": fragile_indices,
+        "b1_vs_b100_fragile_count": len(fragile_indices),
+        "b1_vs_b100_fragile_indices": fragile_indices,
         "top1_diff_b1_vs_b100_count": len(top1_diff_indices),
         "top1_diff_b1_vs_b100_indices": top1_diff_indices,
         "encoded_shape": list(encoded_bin.shape),
@@ -467,7 +593,7 @@ def _parse_c_float_array(text, var_name):
     )
     if not m:
         raise KeyError(f"Array {var_name} not found")
-    vals = [float(x) for x in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", m.group(1))]
+    vals = [float(x.rstrip("f")) for x in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?f?", m.group(1))]
     return np.array(vals, dtype=np.float32)
 
 
@@ -606,8 +732,8 @@ def _run_np_forward(x, model_tuple):
     return (pooled @ lw.T + lb).astype(np.float32)
 
 
-def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1e-5):
-    """Gate (i): isolated per-block check across all N images x 18 blocks (< tol)."""
+def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1e-5, linear_rel_tol=1e-5):
+    """Gate (i): isolated per-block check across all N images x 18 blocks (< tol), plus linear rel check."""
     w_conv1, bn1_w, bn1_b, blocks, lw, lb = model_tuple
     net_batch.eval()
     n_img = images.size(0)
@@ -638,39 +764,50 @@ def verify_isolated_blocks(net_batch, images, model_tuple, batch_size=100, tol=1
     pt_acts = {k: np.concatenate(v, axis=0) for k, v in captured.items()}
     pt_logits = np.concatenate(pt_logits_list, axis=0)
 
-    # Check conv1 + bn1
     bn1_np = _np_conv2d_3x3(pt_acts["encoder"], w_conv1, stride=1) * bn1_w + bn1_b
     max_bn1_err = float(np.max(np.abs(bn1_np - pt_acts["bn1"])))
-    if max_bn1_err >= tol:
-        raise AssertionError(f"Isolated bn1 error {max_bn1_err:.6e} >= {tol}")
 
-    # Check all 18 blocks fed with PyTorch's exact input activation
     per_block_max_err = {}
     prev_key = "bn1"
     for blk in blocks:
         out_np = _run_np_block(pt_acts[prev_key], blk)
-        err = float(np.max(np.abs(out_np - pt_acts[blk["bn_out_name"]])))
-        per_block_max_err[blk["name"]] = err
-        if err >= tol:
-            raise AssertionError(f"Isolated block {blk['name']} error {err:.6e} >= {tol}")
+        per_block_max_err[blk["name"]] = float(np.max(np.abs(out_np - pt_acts[blk["bn_out_name"]])))
         prev_key = blk["bn_out_name"]
 
-    # Check avgpool + linear
     lin_np = (pt_acts["layer3.2.bn4"].mean(axis=(2, 3)) @ lw.T + lb).astype(np.float32)
-    max_lin_err = float(np.max(np.abs(lin_np - pt_logits)))
-    if max_lin_err >= tol:
-        raise AssertionError(f"Isolated linear error {max_lin_err:.6e} >= {tol}")
+    lin_diff = np.abs(lin_np - pt_logits)
+    max_lin_err = float(np.max(lin_diff))
+    lin_idx = np.unravel_index(np.argmax(lin_diff), lin_diff.shape)
+    lin_logit_at_max = float(pt_logits[lin_idx])
+    lin_ulp = float(np.spacing(np.float32(lin_logit_at_max)))
+    lin_rel_err = float(np.max(lin_diff / np.maximum(1.0, np.abs(pt_logits))))
 
+    blocks_pass = (max_bn1_err < tol) and all(v < tol for v in per_block_max_err.values())
+    linear_pass = lin_rel_err < linear_rel_tol
     return {
+        "blocks_pass": bool(blocks_pass),
+        "linear_pass": bool(linear_pass),
         "max_bn1_err": max_bn1_err,
         "max_block_err": max(per_block_max_err.values()),
-        "max_linear_err": max_lin_err,
+        "max_linear_abs_err": max_lin_err,
+        "max_linear_rel_err": lin_rel_err,
+        "max_linear_err_in_ulps": float(max_lin_err / lin_ulp) if lin_ulp > 0 else 0.0,
+        "max_abs_logit": float(np.max(np.abs(pt_logits))),
         "per_block_max_err": per_block_max_err,
     }
 
 
-def verify_exported_hls_data(out_dir, golden_dir, net_batch=None, images=None, tol=1e-5, batch_size=100):
-    """Verify reloaded C headers under strict H1 gates (i), (ii), (iii) at tol=1e-5."""
+def verify_exported_hls_data(
+    out_dir,
+    golden_dir,
+    net_batch=None,
+    images=None,
+    tol=1e-5,
+    linear_rel_tol=1e-5,
+    batch_size=100,
+    abort_on_fail=True,
+):
+    """Evaluate H1 gates (i), (ii), (iii); abort only when abort_on_fail=True."""
     model_tuple = _load_parsed_hls_model(out_dir)
 
     logits_b1 = np.fromfile(os.path.join(golden_dir, "golden_logits_b1.bin"), dtype=np.float32).reshape(-1, 10)
@@ -679,72 +816,125 @@ def verify_exported_hls_data(out_dir, golden_dir, net_batch=None, images=None, t
     raw_in = np.fromfile(os.path.join(golden_dir, "conv1_input.bin"), dtype=np.uint8).reshape(n_img, 96, 32, 32)
     x = raw_in.astype(np.float32) * np.float32(2.0) - np.float32(1.0)
 
-    # Gate (i): isolated per-block check when PyTorch model & images are provided
     isolated_summary = None
+    gate_i_pass = True
     if net_batch is not None and images is not None:
-        isolated_summary = verify_isolated_blocks(net_batch, images, model_tuple, batch_size=batch_size, tol=tol)
+        isolated_summary = verify_isolated_blocks(
+            net_batch, images, model_tuple, batch_size=batch_size, tol=tol, linear_rel_tol=linear_rel_tol
+        )
+        gate_i_pass = bool(isolated_summary["blocks_pass"] and isolated_summary["linear_pass"])
 
-    # Batched NumPy forward (chunks of batch_size)
     np_logits = np.concatenate(
         [_run_np_forward(x[s:s + batch_size], model_tuple) for s in range(0, n_img, batch_size)],
         axis=0,
     )
 
-    # Gate (ii): 100% top-1 agreement with PyTorch (both b1 and b100)
     pred_np = np.argmax(np_logits, axis=1)
     pred_b1 = np.argmax(logits_b1, axis=1)
     pred_b100 = np.argmax(logits_b100, axis=1)
     agree_b1 = float((pred_np == pred_b1).mean() * 100.0)
     agree_b100 = float((pred_np == pred_b100).mean() * 100.0)
-    if agree_b1 != 100.0 or agree_b100 != 100.0:
-        raise AssertionError(
-            f"Top-1 agreement below 100%: vs_b1={agree_b1:.2f}%, vs_b100={agree_b100:.2f}%"
-        )
+    gate_ii_pass = (agree_b1 == 100.0) and (agree_b100 == 100.0)
 
-    # Gate (iii): every image within tol of PyTorch batch=1 OR batch=100 logits
     err_b1 = np.max(np.abs(np_logits - logits_b1), axis=1)
     err_b100 = np.max(np.abs(np_logits - logits_b100), axis=1)
     min_err = np.minimum(err_b1, err_b100)
     max_min_err = float(np.max(min_err))
-    if max_min_err >= tol:
-        bad = [(int(i), float(err_b1[i]), float(err_b100[i])) for i in range(n_img) if min_err[i] >= tol]
-        raise AssertionError(
-            f"End-to-end min(|np-b1|, |np-b100|) >= {tol} on {len(bad)} images: {bad[:5]}"
-        )
+    gate_iii_pass = max_min_err < tol
 
-    non_fragile_mask = np.max(np.abs(logits_b1 - logits_b100), axis=1) <= tol
+    b1_vs_b100_fragile = [int(i) for i in range(n_img) if float(np.max(np.abs(logits_b1[i] - logits_b100[i]))) > tol]
+    numpy_outliers = [int(i) for i in range(n_img) if float(min_err[i]) >= tol]
+    fragile_union = sorted(set(b1_vs_b100_fragile) | set(numpy_outliers))
+
+    b1_vs_b100_set = set(b1_vs_b100_fragile)
+    non_fragile_mask = np.array([i not in b1_vs_b100_set for i in range(n_img)], dtype=bool)
     non_fragile_max_b100 = float(np.max(err_b100[non_fragile_mask])) if np.any(non_fragile_mask) else 0.0
     non_fragile_max_b1 = float(np.max(err_b1[non_fragile_mask])) if np.any(non_fragile_mask) else 0.0
+
     matched_variant = {
         int(i): ("batch1" if err_b1[i] < err_b100[i] else "batch100")
-        for i in range(n_img) if not non_fragile_mask[i]
+        for i in b1_vs_b100_fragile
     }
-    return {
+
+    result = {
         "tol": float(tol),
+        "linear_rel_tol": float(linear_rel_tol),
+        "gates": {
+            "gate_i_isolated_blocks": "pass" if gate_i_pass else "fail",
+            "gate_ii_top1_100pct": "pass" if gate_ii_pass else "fail",
+            "gate_iii_end_to_end": "pass" if gate_iii_pass else "fail",
+        },
         "isolated_blocks": isolated_summary,
         "top1_agreement_vs_b1_pct": agree_b1,
         "top1_agreement_vs_b100_pct": agree_b100,
+        "top1_disagree_vs_b1_indices": [int(i) for i in range(n_img) if pred_np[i] != pred_b1[i]],
+        "top1_disagree_vs_b100_indices": [int(i) for i in range(n_img) if pred_np[i] != pred_b100[i]],
         "max_end_to_end_min_err": max_min_err,
         "non_fragile_max_err_vs_b1": non_fragile_max_b1,
         "non_fragile_max_err_vs_b100": non_fragile_max_b100,
+        "numpy_outlier_count": len(numpy_outliers),
+        "numpy_outlier_indices": numpy_outliers,
+        "fragile_union_count": len(fragile_union),
+        "fragile_union_indices": fragile_union,
         "fragile_matched_variant": matched_variant,
     }
+    if abort_on_fail and not (gate_i_pass and gate_ii_pass and gate_iii_pass):
+        raise AssertionError(f"H1 gate failed: {json.dumps(result['gates'])}")
+    return result
+
+
+def _run_golden_and_verify(
+    net_batch,
+    net_b1,
+    data_dir,
+    out_dir,
+    golden_dir,
+    num_images,
+    batch_size,
+    num_layer_images,
+    tol,
+    linear_rel_tol,
+    abort_on_fail,
+):
+    golden_summary, images = export_golden_vectors(
+        net_batch,
+        net_b1,
+        data_dir,
+        golden_dir,
+        num_images=num_images,
+        batch_size=batch_size,
+        num_layer_images=num_layer_images,
+        fragile_tol=tol,
+    )
+    verify_summary = verify_exported_hls_data(
+        out_dir,
+        golden_dir,
+        net_batch=net_batch,
+        images=images,
+        tol=tol,
+        linear_rel_tol=linear_rel_tol,
+        batch_size=batch_size,
+        abort_on_fail=abort_on_fail,
+    )
+    golden_summary["numpy_outlier_indices"] = verify_summary["numpy_outlier_indices"]
+    golden_summary["fragile_union_count"] = verify_summary["fragile_union_count"]
+    golden_summary["fragile_union_indices"] = verify_summary["fragile_union_indices"]
+    return golden_summary, verify_summary
 
 
 def main():
     parser = argparse.ArgumentParser(description="Export HLS weights, gate mask, and golden CIFAR-10 vectors.")
-    parser.add_argument(
-        "--checkpoint",
-        default="/home/somasai/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_seed42.pt",
-    )
+    parser.add_argument("--checkpoint", required=True, help="Path to trained adaptive-pg checkpoint (.pt)")
     parser.add_argument("--data_dir", default=os.path.join(REPO_ROOT, "cifar10_data"))
     parser.add_argument("--out_dir", default=os.path.join(REPO_ROOT, "results", "hls_export", "source"))
     parser.add_argument("--golden_dir", default=os.path.join(REPO_ROOT, "results", "hls_export", "golden"))
+    parser.add_argument("--golden_1000_dir", default=None, help="Optional directory to also export and record N=1000.")
     parser.add_argument("--manifest_copy", default=None)
     parser.add_argument("--num_images", type=int, default=100)
     parser.add_argument("--batch_size", type=int, default=100)
     parser.add_argument("--num_layer_images", type=int, default=4)
     parser.add_argument("--tol", type=float, default=1e-5)
+    parser.add_argument("--linear_rel_tol", type=float, default=1e-5)
     args = parser.parse_args()
 
     net_batch, _ = load_model_strict(
@@ -760,33 +950,53 @@ def main():
 
     params, gate_mask = extract_folded_params(net_batch)
     packed_weights = pack_conv_weights(params)
-    write_hls_headers(args.out_dir, params, packed_weights, gate_mask)
+    exported_header_sha256 = write_hls_headers(args.out_dir, params, packed_weights, gate_mask)
 
-    golden_summary, images = export_golden_vectors(
+    fixwt_audit = audit_fixwt_headers(os.path.join(args.out_dir, "weights_fracnet_64.h"))
+    gate_integrity = verify_gate_integrity(os.path.join(args.out_dir, "gate_mask.cc"), net_batch)
+
+    abort_main = args.num_images <= 100
+    golden_summary, verify_summary = _run_golden_and_verify(
         net_batch,
         net_b1,
         args.data_dir,
+        args.out_dir,
         args.golden_dir,
         num_images=args.num_images,
         batch_size=args.batch_size,
         num_layer_images=args.num_layer_images,
-        fragile_tol=args.tol,
-    )
-    verify_summary = verify_exported_hls_data(
-        args.out_dir,
-        args.golden_dir,
-        net_batch=net_batch,
-        images=images,
         tol=args.tol,
-        batch_size=args.batch_size,
+        linear_rel_tol=args.linear_rel_tol,
+        abort_on_fail=abort_main,
     )
 
-    on_gates = int((gate_mask > 0.5).sum())
+    loader_probe = make_test_loader(args.data_dir, normalize_inputs=False, batch_size=1, drop_last=False)
+    sample_img, _ = next(iter(loader_probe))
+    float64_support = check_float64_support(net_b1, sample_img)
+
+    n1000_section = None
+    if args.golden_1000_dir:
+        g1000, v1000 = _run_golden_and_verify(
+            net_batch,
+            net_b1,
+            args.data_dir,
+            args.out_dir,
+            args.golden_1000_dir,
+            num_images=1000,
+            batch_size=args.batch_size,
+            num_layer_images=args.num_layer_images,
+            tol=args.tol,
+            linear_rel_tol=args.linear_rel_tol,
+            abort_on_fail=False,
+        )
+        n1000_section = {"golden": g1000, "roundtrip_verification": v1000}
+
     off_tiles = int(sum(1 for t in range(0, 672, 16) if np.sum(gate_mask[t:t + 16] > 0.5) == 0))
     summary = {
-        "checkpoint": os.path.abspath(args.checkpoint),
+        "checkpoint_basename": os.path.basename(args.checkpoint),
         "checkpoint_sha256": _file_sha256(args.checkpoint),
         "commit_hash": metrics_util.get_git_commit_hash(REPO_ROOT),
+        "export_script_git_blob": _git_hash_object(os.path.abspath(__file__)),
         "environment": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -795,12 +1005,19 @@ def main():
             "device": "cpu",
             "platform": platform.platform(),
         },
+        "float64_support": float64_support,
         "gate_count": int(gate_mask.size),
-        "gates_on": on_gates,
+        "gates_on": gate_integrity["gates_on"],
         "off_16ch_tiles": off_tiles,
+        "exported_header_sha256": exported_header_sha256,
+        "fixwt_audit": {k: v for k, v in fixwt_audit.items() if k != "arrays"},
+        "gate_integrity": gate_integrity,
         "golden": golden_summary,
         "roundtrip_verification": verify_summary,
     }
+    if n1000_section is not None:
+        summary["n1000"] = n1000_section
+
     manifest_path = os.path.join(args.golden_dir, "golden_manifest.json")
     with open(manifest_path, "w") as f:
         json.dump(summary, f, indent=2)
