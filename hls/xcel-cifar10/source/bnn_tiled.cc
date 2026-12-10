@@ -13,6 +13,7 @@ bool hls_debug_log = false;
 int sim_msb_tile_calls = 0;
 int sim_lsb_tile_calls = 0;
 int sim_lsb_conv1_calls = 0;
+int sim_lsb_conv1_skipped_calls = 0;
 int sim_lsb_gated_calls = 0;
 int sim_lsb_skipped_calls = 0;
 static int sim_call_count = 0;
@@ -88,6 +89,7 @@ void FracNet_T(
     sim_msb_tile_calls = 0;
     sim_lsb_tile_calls = 0;
     sim_lsb_conv1_calls = 0;
+    sim_lsb_conv1_skipped_calls = 0;
     sim_lsb_gated_calls = 0;
     sim_lsb_skipped_calls = 0;
     sim_prev_enabled = 0;
@@ -878,13 +880,14 @@ void FracNet_T(
     assert((enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[17]);
     assert(enabled_gates_count == 106);
     assert(sim_msb_tile_calls == 45);
-    assert(sim_lsb_conv1_calls == 3);
+    assert(sim_lsb_conv1_calls == 0);
+    assert(sim_lsb_conv1_skipped_calls == 3);
 #ifdef STATIC_GATES
-    assert(sim_lsb_tile_calls == 31);
+    assert(sim_lsb_tile_calls == 28);
     assert(sim_lsb_gated_calls == 28);
     assert(sim_lsb_skipped_calls == 14);
 #else
-    assert(sim_lsb_tile_calls == 45);
+    assert(sim_lsb_tile_calls == 42);
     assert(sim_lsb_gated_calls == 42);
     assert(sim_lsb_skipped_calls == 0);
 #endif
@@ -893,8 +896,9 @@ void FracNet_T(
         cout << "Tile calls (per out_tile, in_group): msb=" << sim_msb_tile_calls
              << " lsb=" << sim_lsb_tile_calls
              << " (conv1=" << sim_lsb_conv1_calls
+             << " conv1_skipped=" << sim_lsb_conv1_skipped_calls
              << " gated=" << sim_lsb_gated_calls
-             << " skipped=" << sim_lsb_skipped_calls << ")" << endl;
+             << " gated_skipped=" << sim_lsb_skipped_calls << ")" << endl;
     }
 #endif
 

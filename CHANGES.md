@@ -125,6 +125,12 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `STATIC_GATES` ON (`N=1000`): `863/1000`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h3b_fix_1000.bin`).
   - `STATIC_GATES` OFF (`N=100`): `lsb=45 (conv1=3 gated=42 skipped=0)`, byte-identical (`cmp -s`) to `8b361d0` (`logits_h22_flagoff_100.bin`).
 
+## Commit 21: Phase H2.5 Skip Unused Conv1 Phase 2 LSB Pass (`pgconv.h`, `bnn_tiled.cc`)
+- `hls/xcel-cifar10/source/pgconv.h`, `hls/xcel-cifar10/source/bnn_tiled.cc`: Because `bn1` reads only `out_buf_t0` and discards `out_buf_t1`, skipped Phase 2 `binary_conv3x3_tile` whenever `use_gate_mask == false` (`LOOP_Conv1`, 3 calls) in **both** `STATIC_GATES` ON and `STATIC_GATES` OFF modes, tracking `sim_lsb_conv1_skipped_calls == 3` and `sim_lsb_conv1_calls == 0`.
+- **Verification (`vivado_hls 2019.2` C-sim, `N=100` clean & `HLS_POISON_OUT_BUF_T1=1` garbage fill):**
+  - `STATIC_GATES` ON (`Ada-KD`): `msb=45, lsb=28 (conv1=0 conv1_skipped=3 gated=28 gated_skipped=14)`, `91/100` (`48.578s` vs `58s` at `8b361d0`), clean and poisoned both byte-identical (`cmp -s`) to `8b361d0`.
+  - `STATIC_GATES` OFF (baseline): `msb=45, lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)`, `74/100` (`54.310s`), clean and poisoned both byte-identical (`cmp -s`) to `8b361d0` (`logits_h22_flagoff_100.bin`).
+
 
 
 

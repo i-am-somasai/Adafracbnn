@@ -18,6 +18,7 @@ extern bool hls_debug_log;
 extern int sim_msb_tile_calls;
 extern int sim_lsb_tile_calls;
 extern int sim_lsb_conv1_calls;
+extern int sim_lsb_conv1_skipped_calls;
 extern int sim_lsb_gated_calls;
 extern int sim_lsb_skipped_calls;
 #endif
@@ -192,9 +193,9 @@ inline bool pg_conv3x3_tile(
     );
 
     // --------------------------------------------------
-    // Phase 2: LSB path (Adaptive PG)
+    // Phase 2: LSB path (Adaptive PG; Conv1 output unused by bn1)
     // --------------------------------------------------
-    bool any_gate_on = !use_gate_mask;
+    bool any_gate_on = false;
     for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
 #pragma HLS UNROLL
         if (use_gate_mask) {
@@ -211,14 +212,14 @@ inline bool pg_conv3x3_tile(
             }
             switch_on[i] = pg_enable ? 1 : 0;
         } else {
-            switch_on[i] = 1; // Always ON for Conv1
+            switch_on[i] = 0;
         }
     }
 
 #ifdef STATIC_GATES
-    const bool run_lsb = any_gate_on;
+    const bool run_lsb = use_gate_mask ? any_gate_on : false;
 #else
-    const bool run_lsb = true;
+    const bool run_lsb = use_gate_mask;
 #endif
 
     if (run_lsb) {
@@ -227,9 +228,6 @@ inline bool pg_conv3x3_tile(
             sim_lsb_gated_calls++;
         } else {
             sim_lsb_conv1_calls++;
-            for (int i = 0; i < OUT_CHANNEL_PARALLELISM; i++) {
-                assert(switch_on[i] == 1);
-            }
         }
         sim_lsb_tile_calls++;
 #endif
@@ -243,7 +241,11 @@ inline bool pg_conv3x3_tile(
         );
     } else {
 #ifndef __SYNTHESIS__
-        sim_lsb_skipped_calls++;
+        if (use_gate_mask) {
+            sim_lsb_skipped_calls++;
+        } else {
+            sim_lsb_conv1_skipped_calls++;
+        }
         if (std::getenv("HLS_POISON_OUT_BUF_T1")) {
             for (int ch = 0; ch < CHANNEL_OUT_T; ch++) {
                 for (int r = 0; r < WIDTH; r++) {
