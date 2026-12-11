@@ -1,0 +1,144 @@
+{
+  "stage": "Stage 4 (4A-4C, 4E; 4D deferred to next prompt)",
+  "stage4a_official_source_calibration": {
+    "official_repo": "https://github.com/cornell-zhang/FracBNN",
+    "local_clone_outside_repo": "/home/somasai/hls_scratch/official_fracbnn",
+    "r_off_status": "DROPPED by user decision: official == pristine minus gating, so R1 (+ -DKEEP_CONV1_LSB) is the official-equivalent baseline.",
+    "weight_sha256_parity": {
+      "conv_weights.h": "11549fa118c73da8b7ea0fc940c674a4fe4b76560347d4998a4ebaa041f1bc53 (identical in official and 56b7167)",
+      "weights_fracnet_64.h": "6cb3b9730cc2fff0dfda2c27baeb6ded4f5f247095802d79c05cd62febd19766 (identical in official and 56b7167)"
+    },
+    "differences_official_vs_56b7167": [
+      {
+        "category": "typedefs.h",
+        "official": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "pristine_56b7167": "Identical (comment spacing only)"
+      },
+      {
+        "category": "dimension_def.h",
+        "official": "WIDTH=33, CHANNEL_IN=3, CHANNEL_OUT=64, CHANNEL_OUT_T=16, OUT_CHANNEL_PARALLELISM=16, BN_CHANNEL_PARALLELISM=16, WIDTH_T=11, TILE_SIZE=16",
+        "pristine_56b7167": "Identical"
+      },
+      {
+        "category": "compute_engine_64 (pgconv.h)",
+        "official": "#pragma HLS latency max=1 + 64-bit XNOR + m1/m2/m4 popcount",
+        "pristine_56b7167": "Identical"
+      },
+      {
+        "category": "conv_weight_all & out_buf pragmas",
+        "official": "weights ARRAY_PARTITION complete dims 1,2,3 (no RESOURCE pragma); conv_weight_all[45][16][3][3]; out_buf_0[4][16][33][33], out_buf_t0/t1[16][33][33], msb_fmap[3][33][33]; ALLOCATION limit=1",
+        "pristine_56b7167": "Identical"
+      },
+      {
+        "category": "layer.h",
+        "official": "bn1, bn_relu_shortcut, quant_and_pack, avgpool_*, matmul",
+        "pristine_56b7167": "Identical (whitespace only)"
+      },
+      {
+        "category": "bnn.h / pgconv.h / bnn_tiled.cc gating",
+        "official": "Scalar bool switch_on (1 MSB, 0 LSB); no gate ROM",
+        "pristine_56b7167": "Adds gate_mask.h/.cc (float gate_mask[672]), switch_on[16] complete dim=1, gate_idx/enabled_gates_count, use_gate_mask=true"
+      },
+      {
+        "category": "syn.tcl",
+        "official": "xczu3eg-sbva484-1-e, 4 ns, 12.5%, config_sdx -target none, config_export -format ip_catalog -rtl verilog -vivado_optimization_level 2 -vivado_phys_opt place -vivado_report_level 0",
+        "pristine_56b7167": "Identical synthesis settings + gate_mask.h/.cc + Y2K22 export_design fallback"
+      }
+    ]
+  },
+  "stage4b_pristine_gate_mask_audit": {
+    "source": "56b7167:hls/xcel-cifar10/source/gate_mask.cc",
+    "count": 672,
+    "min": 0.2834947407245636,
+    "max": 0.9881380200386047,
+    "gt_0_5f": 662,
+    "gt_0_5f_pct": 98.51,
+    "gt_0_5001": 293,
+    "in_0_49999_to_0_50001": 244,
+    "exact_0_5f": 1,
+    "finding": "Pristine Updated_BTP headers pair published-FracBNN weights (byte-identical to official_fracbnn and 3C export within half-LSB ties) with an untrained soft-probability gate mask where 662/672 (98.51%) evaluate ON (>0.5f), so Apr-5 hardware metrics do not represent a trained Ada-FracBNN sparsity mask."
+  },
+  "apr5_postsynth_calibration": {
+    "provenance": {
+      "csynth_rpt": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt (2026-04-05 13:46:18)",
+      "rtl_v": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/verilog/FracNet_T.v (2026-04-05 13:46:17)",
+      "postsynth_dir": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/reports/run_20260405_145051/ (2026-04-05 14:50:52)",
+      "gate_mask_rom_dat_match": "672/672 floats in FracNet_T_gate_mask_rom.dat match 56b7167 gate_mask.cc with max_abs_diff=0.0",
+      "hierarchical_utilization": "NOT AVAILABLE (vivado_syn.tcl ran flat report_utilization only)"
+    },
+    "postsynth_measured": {
+      "utilization_rpt": "/home/somasai/stage4_review/apr5_postsynth/synthesis_utilization.rpt",
+      "timing_rpt": "/home/somasai/stage4_review/apr5_postsynth/synthesis_timing.rpt",
+      "clb_luts": 52967,
+      "lut_as_logic": 51681,
+      "lut_as_memory": 1286,
+      "lut_as_dist_ram": 17,
+      "lut_as_srl": 1269,
+      "ff": 40698,
+      "bram_tile_36k_eq": 208.0,
+      "ramb36e2": 117,
+      "ramb18e2": 182,
+      "bram_18k_eq": 416,
+      "dsp": 126,
+      "uram": 0,
+      "pct_of_xczu3eg": {
+        "LUT": 75.07,
+        "FF": 28.84,
+        "BRAM_tile": 96.3,
+        "BRAM_18K_eq": 96.3,
+        "DSP": 35.0
+      },
+      "fits_resources_le_100pct": true,
+      "wns_ns_at_4ns": null,
+      "tns_ns_at_4ns": null,
+      "achieved_period_ns": null,
+      "achieved_fmax_mhz": null,
+      "timing_met_at_4ns": false,
+      "hier_highlights": []
+    },
+    "csynth_vs_postsynth_and_paper": {
+      "apr5_csynth": {
+        "LUT": 207431,
+        "FF": 91605,
+        "BRAM_18K": 546,
+        "DSP": 108
+      },
+      "apr5_postsynth": {
+        "LUT": 52967,
+        "FF": 40698,
+        "BRAM_36K_tiles": 208,
+        "BRAM_18K_eq": 416,
+        "DSP": 126,
+        "WNS_at_4ns": "NOT AVAILABLE (no create_clock in Apr-5 vivado_syn.tcl)"
+      },
+      "paper_table8_fpga21_post_impl": {
+        "LUT": 51444,
+        "LUT_pct": 72.9,
+        "BRAM_36K": 212,
+        "BRAM_pct": 98.1,
+        "DSP": 126,
+        "clock_MHz": 250
+      },
+      "calibration_factor_csynth_over_postsynth": {
+        "LUT": 3.92,
+        "FF": 2.25,
+        "BRAM_18K": 1.31,
+        "DSP": 0.86
+      },
+      "calibration_factor_csynth_over_paper": {
+        "LUT": 4.03,
+        "BRAM_18K_eq": 1.29,
+        "DSP": 0.86
+      }
+    }
+  },
+  "vivado_install_integrity_scan": {
+    "disk_df_home": "118G partition (/dev/nvme0n1p5), 83G used, 30G avail (74%)",
+    "zero_byte_files_under_data": 39,
+    "zero_byte_files_under_parts_xilinx": 1,
+    "zero_byte_parts_dirs": {
+      "attributes": 1
+    },
+    "zynquplus_prod_ver1_zero_files": 0
+  }
+}
