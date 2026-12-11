@@ -56,7 +56,7 @@
     "gt_0_5001": 293,
     "in_0_49999_to_0_50001": 244,
     "exact_0_5f": 1,
-    "finding": "Pristine Updated_BTP headers pair published-FracBNN weights (byte-identical to official_fracbnn and 3C export within half-LSB ties) with an untrained soft-probability gate mask where 662/672 (98.51%) evaluate ON (>0.5f), so Apr-5 hardware metrics do not represent a trained Ada-FracBNN sparsity mask."
+    "finding": "Pristine Updated_BTP headers pair published-FracBNN weights (byte-identical to official_fracbnn and 3C export within half-LSB ties) with an untrained soft-probability gate mask where 662/672 (98.51%) evaluate ON (>0.5f), so Apr-5 hardware metrics do not represent a trained Ada-FracBNN model."
   },
   "apr5_postsynth_calibration": {
     "provenance": {
@@ -98,12 +98,14 @@
     },
     "csynth_vs_postsynth_and_paper": {
       "apr5_csynth": {
+        "label": "MEASURED (Vivado HLS 2019.2 csynth estimate, pessimistic; post-synthesis is authoritative)",
         "LUT": 207431,
         "FF": 91605,
         "BRAM_18K": 546,
         "DSP": 108
       },
       "apr5_postsynth": {
+        "label": "MEASURED (Vivado 2019.2 out-of-context synthesis, not post-route)",
         "LUT": 52967,
         "FF": 40698,
         "BRAM_36K_tiles": 208,
@@ -112,6 +114,7 @@
         "WNS_at_4ns": "NOT AVAILABLE (no create_clock in Apr-5 vivado_syn.tcl)"
       },
       "paper_table8_fpga21_post_impl": {
+        "label": "MEASURED (FracBNN FPGA'21 Table 8 post-implementation)",
         "LUT": 51444,
         "LUT_pct": 72.9,
         "BRAM_36K": 212,
@@ -140,5 +143,238 @@
       "attributes": 1
     },
     "zynquplus_prod_ver1_zero_files": 0
+  },
+  "stage4c_synthesis_and_calibration": {
+    "part": "xczu3eg-sbva484-1-e",
+    "clock_target_ns": 4.0,
+    "clock_uncertainty_pct": 12.5,
+    "clock_uncertainty_ns": 0.5,
+    "xczu3eg_available": {
+      "LUT": 70560,
+      "FF": 141120,
+      "BRAM_36K": 216,
+      "BRAM_18K": 432,
+      "DSP": 360
+    },
+    "decision_rule": "4C rule: if post-synthesis R1 has every resource <=100%, skip 4D here and continue to 4E. Both R1 (BRAM 100.00%, LUT 70.29%) and R2 (BRAM 96.30%, LUT 72.91%) fit <=100% with positive WNS at 4.000 ns; 4D deferred to next prompt per instruction.",
+    "rows": {
+      "R1_baseline_no_gate": {
+        "flags": "-O3 -DBASELINE_NO_GATE (includes H2.5 Conv1 unused LSB skip)",
+        "csynth_estimated_pessimistic": {
+          "label": "MEASURED (Vivado HLS 2019.2 csynth estimate, pessimistic; post-synthesis is authoritative)",
+          "report_path": "/home/somasai/hls_scratch/R1_cosim/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+          "clock_estimated_ns": 5.879,
+          "latency_cycles_min": 27718,
+          "latency_cycles_max": 229356,
+          "interval_min": 27718,
+          "interval_max": 229356,
+          "totals": {
+            "LUT": 193581,
+            "FF": 89045,
+            "BRAM_18K": 530,
+            "DSP48E": 108,
+            "URAM": 0
+          },
+          "pct_of_xczu3eg_exact": {
+            "LUT": 274.35,
+            "FF": 63.1,
+            "BRAM_18K": 122.69,
+            "DSP48E": 30.0
+          }
+        },
+        "postsynth_measured": {
+          "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
+          "utilization_rpt": "/home/somasai/hls_scratch/R1/reports/utilization.rpt",
+          "utilization_hier_rpt": "/home/somasai/hls_scratch/R1/reports/utilization_hier.rpt",
+          "timing_rpt": "/home/somasai/hls_scratch/R1/reports/timing.rpt",
+          "synth_design_elapsed": "00:11:57",
+          "vivado_total_elapsed_sec": 782.0,
+          "vivado_peak_memory_mb_log": 4612.035,
+          "clb_luts": 49599,
+          "lut_as_logic": 48312,
+          "lut_as_memory": 1287,
+          "lut_as_dist_ram": 17,
+          "lut_as_srl": 1270,
+          "ff": 36961,
+          "bram_tile_36k_eq": 216.0,
+          "ramb36e2": 109,
+          "ramb18e2": 214,
+          "bram_18k_eq": 432,
+          "dsp": 125,
+          "uram": 0,
+          "pct_of_xczu3eg": {
+            "LUT": 70.29,
+            "FF": 26.19,
+            "BRAM_tile": 100.0,
+            "BRAM_18K_eq": 100.0,
+            "DSP": 34.72
+          },
+          "wns_ns_at_4ns": 1.065,
+          "tns_ns_at_4ns": 0.0,
+          "failing_endpoints": 0,
+          "achieved_period_ns": 2.935,
+          "achieved_fmax_mhz": 340.72,
+          "fits_resources_le_100pct": true,
+          "timing_met_at_4ns": true,
+          "hier_level1": {
+            "(FracNet_T)_self": {"LUT": 590, "FF": 927, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "binary_conv3x3_tile": {"LUT": 32486, "FF": 22523, "RAMB36": 0, "RAMB18": 196, "DSP": 16},
+            "bn_relu_shortcut": {"LUT": 7894, "FF": 7012, "RAMB36": 0, "RAMB18": 0, "DSP": 98},
+            "avgpool_concat": {"LUT": 2594, "FF": 1544, "RAMB36": 0, "RAMB18": 16, "DSP": 0},
+            "avgpool_8x8": {"LUT": 1955, "FF": 1898, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "quant_and_pack": {"LUT": 1025, "FF": 455, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "bn1": {"LUT": 668, "FF": 755, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "matmul": {"LUT": 664, "FF": 553, "RAMB36": 0, "RAMB18": 0, "DSP": 11}
+          }
+        },
+        "csynth_over_postsynth_ratio": {
+          "LUT": 3.9,
+          "FF": 2.41,
+          "BRAM_18K": 1.23,
+          "DSP": 0.86
+        }
+      },
+      "R2_ada_static_gates_h23_h25": {
+        "flags": "-O3 -DSTATIC_GATES (Ada seed42 KD mask + H2.3 tile skipping + H2.5 Conv1 LSB skip)",
+        "csynth_estimated_pessimistic": {
+          "label": "MEASURED (Vivado HLS 2019.2 csynth estimate, pessimistic; post-synthesis is authoritative)",
+          "report_path": "/home/somasai/hls_scratch/R2/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+          "elapsed_sec": 4159.03,
+          "clock_estimated_ns": 5.879,
+          "latency_cycles_min": 24225,
+          "latency_cycles_max": 229283,
+          "interval_min": 24225,
+          "interval_max": 229283,
+          "totals": {
+            "LUT": 196537,
+            "FF": 77951,
+            "BRAM_18K": 540,
+            "DSP48E": 92,
+            "URAM": 0
+          },
+          "pct_of_xczu3eg_exact": {
+            "LUT": 278.54,
+            "FF": 55.24,
+            "BRAM_18K": 125.0,
+            "DSP48E": 25.56
+          },
+          "gate_mask_U": {"BRAM_18K": 16, "words": 672, "bits": 32, "banks": 1},
+          "fcmp_instances": {"count": 16, "module": "FracNet_T_fcmp_32eMU", "FF_each": 66, "LUT_each": 66, "FF_total": 1056, "LUT_total": 1056}
+        },
+        "postsynth_measured": {
+          "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
+          "utilization_rpt": "/home/somasai/hls_scratch/R2/reports/utilization.rpt",
+          "utilization_hier_rpt": "/home/somasai/hls_scratch/R2/reports/utilization_hier.rpt",
+          "timing_rpt": "/home/somasai/hls_scratch/R2/reports/timing.rpt",
+          "synth_design_elapsed": "00:11:35",
+          "vivado_total_elapsed_sec": 772.0,
+          "vivado_peak_memory_mb_log": 4644.266,
+          "vivado_peak_rss_kb": 5666440,
+          "clb_luts": 51445,
+          "lut_as_logic": 51022,
+          "lut_as_memory": 423,
+          "lut_as_dist_ram": 17,
+          "lut_as_srl": 406,
+          "ff": 38303,
+          "bram_tile_36k_eq": 208.0,
+          "ramb36e2": 117,
+          "ramb18e2": 182,
+          "bram_18k_eq": 416,
+          "dsp": 108,
+          "uram": 0,
+          "pct_of_xczu3eg": {
+            "LUT": 72.91,
+            "FF": 27.14,
+            "BRAM_tile": 96.3,
+            "BRAM_18K_eq": 96.3,
+            "DSP": 30.0
+          },
+          "wns_ns_at_4ns": 0.313,
+          "tns_ns_at_4ns": 0.0,
+          "failing_endpoints": 0,
+          "achieved_period_ns": 3.687,
+          "achieved_fmax_mhz": 271.22,
+          "fits_resources_le_100pct": true,
+          "timing_met_at_4ns": true,
+          "hier_level1": {
+            "(FracNet_T)_self_incl_gate_mask": {"LUT": 1003, "FF": 1851, "RAMB36": 8, "RAMB18": 0, "DSP": 0},
+            "fcmp_16x_total": {"LUT": 752, "FF": 512, "LUT_each": 47, "FF_each": 32},
+            "binary_conv3x3_tile": {"LUT": 33803, "FF": 22407, "RAMB36": 0, "RAMB18": 164, "DSP": 0},
+            "bn_relu_shortcut": {"LUT": 7556, "FF": 7038, "RAMB36": 0, "RAMB18": 0, "DSP": 98},
+            "avgpool_concat": {"LUT": 2573, "FF": 1544, "RAMB36": 0, "RAMB18": 16, "DSP": 0},
+            "avgpool_8x8": {"LUT": 1941, "FF": 1898, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "quant_and_pack": {"LUT": 982, "FF": 455, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "bn1": {"LUT": 781, "FF": 771, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
+            "matmul": {"LUT": 685, "FF": 533, "RAMB36": 0, "RAMB18": 0, "DSP": 10}
+          }
+        },
+        "csynth_over_postsynth_ratio": {
+          "LUT": 3.82,
+          "FF": 2.04,
+          "BRAM_18K": 1.3,
+          "DSP": 0.85
+        }
+      },
+      "R3_ada_widened_20_9_16_4": {
+        "status": "NOT AVAILABLE",
+        "reason": "Optional csynth-only row skipped to stay within turnaround budget after R2 csynth (~69m), R1/R2 post-synthesis (~26m), and R1/R2 cosim."
+      }
+    },
+    "h2_6_measured_vs_estimated": {
+      "status": "NOT IMPLEMENTED (Stage 4D deferred to next prompt)",
+      "stage3_estimated_saving": {"BRAM_18K": 16, "FF": 1056, "LUT": 1900},
+      "stage4_r2_postsynth_measured_cost": {
+        "label": "MEASURED (R2 Vivado utilization_hier.rpt vs R1)",
+        "fcmp_16x": {"LUT": 752, "FF": 512},
+        "top_self_delta_r2_minus_r1_incl_gate_mask_rom": {"RAMB36": 8, "BRAM_18K_eq": 16, "LUT": 413, "FF": 924},
+        "combined_gate_mask_and_fcmp_postsynth": {"RAMB36": 8, "BRAM_18K_eq": 16, "LUT": 1165, "FF": 1436}
+      }
+    }
+  },
+  "stage4e_cosim_1_image": {
+    "estimated_cycle_model": {
+      "label": "ESTIMATED",
+      "original_baseline_cycles": 91663,
+      "r1_with_h25_cycles": 88351,
+      "r2_with_h23_h25_cycles": 87007,
+      "h23_tile_skip_saving_cycles": 1344
+    },
+    "R1_baseline_no_gate": {
+      "label": "MEASURED (Vivado HLS 2019.2 cosim_design xsim, 1 image idx=0)",
+      "report_path": "/home/somasai/hls_scratch/R1_cosim/bnn.prj/solution1/sim/report/FracNet_T_cosim.rpt",
+      "rtl_status": "Verilog Pass",
+      "latency_cycles_min": 94156,
+      "latency_cycles_avg": 94156,
+      "latency_cycles_max": 94156,
+      "interval": "NA",
+      "xsim_runtime": "00:03:37",
+      "bit_identical_to_csim_img0": true,
+      "sha256_img0_logits": "28433d784cef3ce7ac65ed4a8d37f4eaa46fb7ed0fed12bc86586715829ada9c",
+      "tb_golden_summary": "num_images=1 correct=1 acc=100%",
+      "delta_vs_estimated_88351": 5805,
+      "delta_pct_vs_estimated": 6.57
+    },
+    "R2_ada_static_gates_h23_h25": {
+      "label": "MEASURED (xsim RTL simulation + cosim.pc.exe on R2 HLS-generated RTL, 1 image idx=0)",
+      "lat_rb_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/verilog/FracNet_T.result.lat.rb",
+      "rtl_tvout_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/tv/rtldatafile/rtl.FracNet_T.autotvout_RESULT.dat",
+      "stock_cosim_note": "Stock xelab (default --O2) crashed with SIGSEGV in Pass Through NonSizing Optimizer when elaborating mixed Verilog + FracNet_T_ap_fcmp_0_no_dsp_32.vhd (floating_point_v7_1_9). Re-running xelab --O0 with LD_LIBRARY_PATH prepending Xilinx lnx64/tools/gdb_v7_2 (for libncurses.so.5) on unmodified R2 RTL completed xsim and cosim.pc.exe cleanly.",
+      "latency_cycles_min": 91916,
+      "latency_cycles_avg": 91916,
+      "latency_cycles_max": 91916,
+      "interval": "NA",
+      "xsim_runtime": "00:03:11",
+      "bit_identical_to_csim_img0": true,
+      "sha256_img0_logits": "232f4ebccaafa9c459ae171c9821abdba797030a3812f134464b5ce827ff8a82",
+      "tb_golden_summary": "num_images=1 correct=1 acc=100%",
+      "delta_vs_estimated_87007": 4909,
+      "delta_pct_vs_estimated": 5.64
+    },
+    "measured_r1_minus_r2_saving": {
+      "cycles_saved": 2240,
+      "pct_of_r1_cycles": 2.38,
+      "estimated_h23_saving": 1344,
+      "note": "Measured R1->R2 cycle reduction (2,240 cycles, 2.38%) exceeds the 1,344-cycle binary_conv3x3_tile-only estimate by 896 cycles because STATIC_GATES also removes the 16 DSP threshold checks inside binary_conv3x3_tile (Loop 1 pipeline depth 14->11, -2 cycles/call across 73 active calls = -146 cycles), -1 cycle in bn1, and reduces per-tile wrapper/FSM overhead on Stage-2/3 calls."
+    }
   }
 }
