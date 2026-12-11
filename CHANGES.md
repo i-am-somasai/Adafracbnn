@@ -149,6 +149,20 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `Published FracBNN -DBASELINE_NO_GATE` `N=1000`: `891/1000` (`89.1%`), `0` assertion errors, byte-identical (`cmp -s`) to `logits_h3c_fix_1000.bin` (`7m46s`).
   - `Ada-KD -DSTATIC_GATES` `N=100`: `91/100`, unaffected (`cmp -s` vs `logits_h3b_fix_100.bin`).
 
+## Commit 24: Stage 3E csynth/cosim reports (`reports/hls_stage3_report.json`, halted at R1 gate)
+- **Stage 3B (`FIX_FM_acc<20,9>`, `FIX_WT<16,4>` widened `N=10,000` in scratch copies; repo `typedefs.h` untouched):**
+  - `Ada-KD seed42` (`-DSTATIC_GATES`): `87.16%` (`8716/10000`, `19m24s` at `P=4`, `0` assertion errors) vs PyTorch `b1` `87.14%`, agreement `92.81%`, `b=285, c=283`, drop `-0.02 pt` (`95% CI [-0.49, +0.45]`). Paired vs as-shipped (`<16,9>/<12,4>`, `86.51%`): `823` prediction flips (`91.77%` agreement), `b_widened_only=365`, `c_asshipped_only=300`, net `+0.65 pt` (`95% CI [+0.14, +1.16]`).
+  - `Published FracBNN` (`-DBASELINE_NO_GATE`): `88.65%` (`8865/10000`, `20m08s` at `P=4`, `0` assertion errors) vs PyTorch `b1` `89.10%`, agreement `93.71%`, `b=232, c=277`, drop `+0.45 pt` (`95% CI [+0.01, +0.89]`). Paired vs as-shipped (`88.11%`): `758` prediction flips (`92.42%` agreement), `b_widened_only=330`, `c_asshipped_only=276`, net `+0.54 pt` (`95% CI [+0.06, +1.02]`).
+  - As-shipped `<16,9>/<12,4>` stays the primary adopted configuration.
+- **Stage 3C (pristine `56b7167` header control):**
+  - `56b7167` matches `Published FracBNN` (`fracbnn-cifar10.pt`) on `conv_weights.h` (`exact`) and BN/RPReLU/thresholds (`144/149` identical after `FIX_WT<12,4>` rounding; `5/149` differ in `1/64` element across half-LSB tie, max float diff `7.46e-5`), with `672` nonzero `gate_mask` values vs all-zero in `fracbnn` export. Pristine `N=1000` C-sim skipped per rule.
+- **Stage 3E (`H4` Vivado HLS 2019.2 `csynth_design`, `xczu3eg-sbva484-1-e`, `4.00 ns` clock, `12.5%` uncertainty, scratch copies):**
+  - `(R0)` pristine `56b7167` (`1h20m43s`, `MEASURED` HLS report, not post-route): `BRAM_18K 546 (126.39%, rpt 126%)`, `DSP48E 108 (30%)`, `FF 91,605 (64.91%, rpt 64%)`, `LUT 207,431 (293.98%, rpt 293%)`, `URAM 0`, est. clock `5.180 ns`, latency/interval `28,120..232,782`, `gate_mask_U = 16 BRAM_18K`, `16 × fcmp_32ePU` (`66 FF, 66 LUT` each) — exact match to the Apr-5 `Updated_BTP` report.
+  - `(R1)` `BASELINE_NO_GATE` (`1h12m50s`, `MEASURED` HLS report, not post-route): `BRAM_18K 530 (122.69%, rpt 122%)`, `DSP48E 108 (30%)`, `FF 89,045 (63.10%, rpt 63%)`, `LUT 193,581 (274.35%, rpt 274%)`, `URAM 0`, est. clock `5.879 ns`, latency/interval `27,718..229,356`, `0` `gate_mask` BRAMs and `0` `fcmp` instances.
+  - **Halted at `R1` gate:** Because even gate-free `R1` exceeds `xczu3eg` (`274% LUT`, `122% BRAM_18K`, driven by `binary_conv3x3_tile` alone at `294 BRAM_18K` / `94,717 LUT` plus `216 BRAM_18K` top-level `out_buf`/`msb_fmap`), `R2`, `R3`, and 1-image `cosim_design` are `NOT AVAILABLE` (not started). Cycle model (`baseline ≈91,663`, `H2.3 -1,344`, `H2.5 -3,312`, combined Ada `-4,656` -> `87,007`) remains `ESTIMATED`; `H2.6` (`~16 BRAM_18K, ~1,056 FF, ~1,900 LUT`) remains `ESTIMATED` (not implemented).
+- **Report:** Written to `reports/hls_stage3_report.json`.
+
+
 
 
 

@@ -1,0 +1,1709 @@
+{
+  "stage": "Stage 3 (3A-3E, halted at R1 xczu3eg device gate)",
+  "commit_range": "69b2f6d..Stage3E",
+  "stage3a_live_asserts": {
+    "commit": "69b2f6d",
+    "method": "#ifndef __SYNTHESIS__ / #undef NDEBUG / #endif before #include <cassert> in pgconv.h and bnn_tiled.cc",
+    "negative_test": {
+      "log": "results/hls_csim/stage3a_negative_assert_csim.log",
+      "mutation": "kExpectedLayerOn[0]: 10 -> 11",
+      "exit_code": 1,
+      "assertion": "(enabled_gates_count - sim_prev_enabled) == kExpectedLayerOn[layer_idx - 1]"
+    },
+    "reverified_runs": [
+      {
+        "weights": "Ada-KD seed42",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "STATIC_GATES": true,
+        "N": 100,
+        "clean_and_poison": true,
+        "acc_pct": 91.0,
+        "counters": "msb=45 lsb=28 (conv1=0 conv1_skipped=3 gated=28 gated_skipped=14)",
+        "byte_identical_to": "logits_h3b_fix_100.bin"
+      },
+      {
+        "weights": "Ada-KD seed42",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "STATIC_GATES": true,
+        "N": 1000,
+        "clean_and_poison": false,
+        "acc_pct": 86.3,
+        "counters": "msb=45 lsb=28 (conv1=0 conv1_skipped=3 gated=28 gated_skipped=14)",
+        "byte_identical_to": "logits_h3b_fix_1000.bin"
+      },
+      {
+        "weights": "Ada-KD seed42",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "STATIC_GATES": false,
+        "N": 100,
+        "clean_and_poison": true,
+        "acc_pct": 74.0,
+        "counters": "msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h22_flagoff_100.bin"
+      },
+      {
+        "weights": "Published FracBNN",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "STATIC_GATES": false,
+        "N": 100,
+        "clean_and_poison": true,
+        "acc_pct": 92.0,
+        "counters": "msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h3c_fix_100.bin"
+      },
+      {
+        "weights": "Published FracBNN",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "STATIC_GATES": false,
+        "N": 1000,
+        "clean_and_poison": false,
+        "acc_pct": 89.1,
+        "counters": "msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h3c_fix_1000.bin"
+      }
+    ],
+    "ada_vs_published_10k_vs_b1_unrounded": {
+      "ada_drop_pt": 0.63,
+      "ada_se_unrounded_pt": 0.265141471671257,
+      "ada_ci95": [
+        0.11,
+        1.15
+      ],
+      "pub_drop_pt": 0.99,
+      "pub_se_unrounded_pt": 0.24919871588754222,
+      "pub_ci95": [
+        0.5,
+        1.48
+      ],
+      "diff_drop_pt": -0.36,
+      "diff_se_pt": 0.36,
+      "diff_se_unrounded_pt": 0.363868107973205,
+      "diff_ci95": [
+        -1.07,
+        0.35
+      ],
+      "interpretation": "Ada-KD drop (+0.63 pt) lands in 0.5-1.0 pt investigate band; 95% CIs overlap with published FracBNN (+0.99 pt), diff=-0.36 pt (SE=0.36 pt, 95% CI [-1.07, +0.35]), no evidence of a difference."
+    },
+    "scale_normalized_margin_10k_vs_b1": {
+      "Ada-KD seed42": {
+        "pt_b1_global_logit_std": 7.998885154724121,
+        "bins": {
+          "[0,0.25)": {
+            "n": 1132,
+            "disagree_count": 491,
+            "disagree_pct": 43.37
+          },
+          "[0.25,0.5)": {
+            "n": 946,
+            "disagree_count": 210,
+            "disagree_pct": 22.2
+          },
+          "[0.5,1.0)": {
+            "n": 1848,
+            "disagree_count": 133,
+            "disagree_pct": 7.2
+          },
+          "[1.0,1.5)": {
+            "n": 1717,
+            "disagree_count": 12,
+            "disagree_pct": 0.7
+          },
+          "[1.5,inf)": {
+            "n": 4357,
+            "disagree_count": 1,
+            "disagree_pct": 0.02
+          }
+        }
+      },
+      "Published FracBNN": {
+        "pt_b1_global_logit_std": 7.800476551055908,
+        "bins": {
+          "[0,0.25)": {
+            "n": 1391,
+            "disagree_count": 549,
+            "disagree_pct": 39.47
+          },
+          "[0.25,0.5)": {
+            "n": 1240,
+            "disagree_count": 163,
+            "disagree_pct": 13.15
+          },
+          "[0.5,1.0)": {
+            "n": 2376,
+            "disagree_count": 42,
+            "disagree_pct": 1.77
+          },
+          "[1.0,1.5)": {
+            "n": 2102,
+            "disagree_count": 1,
+            "disagree_pct": 0.05
+          },
+          "[1.5,inf)": {
+            "n": 2891,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          }
+        }
+      }
+    }
+  },
+  "stage3b_widened_10k": {
+    "note": "Scratch copy only; repo typedefs.h stays untouched at FIX_FM_acc<16,9>, FIX_WT<12,4> (adopted primary config).",
+    "ada_kd_seed42": {
+      "weights": "Ada-KD seed42",
+      "types": "FIX_FM_acc<20,9>, FIX_WT<16,4>",
+      "STATIC_GATES": true,
+      "N": 10000,
+      "wall_time": "19m24s (1140.073s for 10k chunks, P=4)",
+      "logits_bin": "results/hls_csim/logits_3b_ada_wide_10000.bin",
+      "metrics_vs_pt_b1": {
+        "N": 10000,
+        "hls_acc_pct": 87.16,
+        "hls_correct": 8716,
+        "pt_b1_acc_pct": 87.14,
+        "pt_b1_correct": 8714,
+        "pt_b100_acc_pct": 87.16,
+        "top1_agree_vs_b1": 9281,
+        "top1_agree_vs_b1_pct": 92.81,
+        "paired_vs_b1": {
+          "b_hls_only": 285,
+          "c_pt_only": 283,
+          "drop_pt": -0.02,
+          "se_unrounded_pt": 0.2383275057562597,
+          "ci95_pt": [
+            -0.49,
+            0.45
+          ]
+        },
+        "raw_margin_bins": {
+          "[0,1)": {
+            "n": 604,
+            "disagree_count": 289,
+            "disagree_pct": 47.85
+          },
+          "[1,3)": {
+            "n": 999,
+            "disagree_count": 300,
+            "disagree_pct": 30.03
+          },
+          "[3,6)": {
+            "n": 1397,
+            "disagree_count": 111,
+            "disagree_pct": 7.95
+          },
+          "[6,10)": {
+            "n": 1763,
+            "disagree_count": 18,
+            "disagree_pct": 1.02
+          },
+          "[10,inf)": {
+            "n": 5237,
+            "disagree_count": 1,
+            "disagree_pct": 0.02
+          }
+        },
+        "pt_b1_global_logit_std": 7.998885631561279,
+        "scale_normalized_margin_bins": {
+          "[0,0.25)": {
+            "n": 1132,
+            "disagree_count": 480,
+            "disagree_pct": 42.4
+          },
+          "[0.25,0.5)": {
+            "n": 946,
+            "disagree_count": 160,
+            "disagree_pct": 16.91
+          },
+          "[0.5,1.0)": {
+            "n": 1848,
+            "disagree_count": 77,
+            "disagree_pct": 4.17
+          },
+          "[1.0,1.5)": {
+            "n": 1717,
+            "disagree_count": 2,
+            "disagree_pct": 0.12
+          },
+          "[1.5,inf)": {
+            "n": 4357,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          }
+        }
+      },
+      "paired_vs_asshipped": {
+        "N": 10000,
+        "top1_flips_between_hls": 823,
+        "top1_agree_pct": 91.77,
+        "b_widened_only_correct": 365,
+        "c_asshipped_only_correct": 300,
+        "net_acc_change_pt": 0.65,
+        "se_unrounded_pt": 0.25787593916455254,
+        "ci95_pt": [
+          0.14,
+          1.16
+        ]
+      }
+    },
+    "published_fracbnn": {
+      "weights": "Published FracBNN (fracbnn-cifar10.pt)",
+      "types": "FIX_FM_acc<20,9>, FIX_WT<16,4>",
+      "STATIC_GATES": false,
+      "build_flags": "-DBASELINE_NO_GATE",
+      "N": 10000,
+      "wall_time": "20m08s (1188.011s for 10k chunks, P=4)",
+      "logits_bin": "results/hls_csim/logits_3b_pub_wide_10000.bin",
+      "metrics_vs_pt_b1": {
+        "N": 10000,
+        "hls_acc_pct": 88.65,
+        "hls_correct": 8865,
+        "pt_b1_acc_pct": 89.1,
+        "pt_b1_correct": 8910,
+        "pt_b100_acc_pct": 89.09,
+        "top1_agree_vs_b1": 9371,
+        "top1_agree_vs_b1_pct": 93.71,
+        "paired_vs_b1": {
+          "b_hls_only": 232,
+          "c_pt_only": 277,
+          "drop_pt": 0.45,
+          "se_unrounded_pt": 0.22561028345356957,
+          "ci95_pt": [
+            0.01,
+            0.89
+          ]
+        },
+        "raw_margin_bins": {
+          "[0,1)": {
+            "n": 726,
+            "disagree_count": 320,
+            "disagree_pct": 44.08
+          },
+          "[1,3)": {
+            "n": 1327,
+            "disagree_count": 258,
+            "disagree_pct": 19.44
+          },
+          "[3,6)": {
+            "n": 1892,
+            "disagree_count": 45,
+            "disagree_pct": 2.38
+          },
+          "[6,10)": {
+            "n": 2289,
+            "disagree_count": 6,
+            "disagree_pct": 0.26
+          },
+          "[10,inf)": {
+            "n": 3766,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          }
+        },
+        "pt_b1_global_logit_std": 7.800476551055908,
+        "scale_normalized_margin_bins": {
+          "[0,0.25)": {
+            "n": 1391,
+            "disagree_count": 497,
+            "disagree_pct": 35.73
+          },
+          "[0.25,0.5)": {
+            "n": 1240,
+            "disagree_count": 108,
+            "disagree_pct": 8.71
+          },
+          "[0.5,1.0)": {
+            "n": 2376,
+            "disagree_count": 24,
+            "disagree_pct": 1.01
+          },
+          "[1.0,1.5)": {
+            "n": 2102,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          },
+          "[1.5,inf)": {
+            "n": 2891,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          }
+        }
+      },
+      "paired_vs_asshipped": {
+        "N": 10000,
+        "top1_flips_between_hls": 758,
+        "top1_agree_pct": 92.42,
+        "b_widened_only_correct": 330,
+        "c_asshipped_only_correct": 276,
+        "net_acc_change_pt": 0.54,
+        "se_unrounded_pt": 0.2461706725018234,
+        "ci95_pt": [
+          0.06,
+          1.02
+        ]
+      }
+    },
+    "asshipped_reference_from_stage1": {
+      "ada_kd_seed42": {
+        "N": 10000,
+        "hls_acc_pct": 86.51,
+        "hls_correct": 8651,
+        "pt_b1_acc_pct": 87.14,
+        "pt_b1_correct": 8714,
+        "pt_b100_acc_pct": 87.16,
+        "top1_agree_vs_b1": 9153,
+        "top1_agree_vs_b1_pct": 91.53,
+        "paired_vs_b1": {
+          "b_hls_only": 320,
+          "c_pt_only": 383,
+          "drop_pt": 0.63,
+          "se_unrounded_pt": 0.265141471671257,
+          "ci95_pt": [
+            0.11,
+            1.15
+          ]
+        },
+        "raw_margin_bins": {
+          "[0,1)": {
+            "n": 604,
+            "disagree_count": 295,
+            "disagree_pct": 48.84
+          },
+          "[1,3)": {
+            "n": 999,
+            "disagree_count": 315,
+            "disagree_pct": 31.53
+          },
+          "[3,6)": {
+            "n": 1397,
+            "disagree_count": 192,
+            "disagree_pct": 13.74
+          },
+          "[6,10)": {
+            "n": 1763,
+            "disagree_count": 41,
+            "disagree_pct": 2.33
+          },
+          "[10,inf)": {
+            "n": 5237,
+            "disagree_count": 4,
+            "disagree_pct": 0.08
+          }
+        },
+        "pt_b1_global_logit_std": 7.998885631561279,
+        "scale_normalized_margin_bins": {
+          "[0,0.25)": {
+            "n": 1132,
+            "disagree_count": 491,
+            "disagree_pct": 43.37
+          },
+          "[0.25,0.5)": {
+            "n": 946,
+            "disagree_count": 210,
+            "disagree_pct": 22.2
+          },
+          "[0.5,1.0)": {
+            "n": 1848,
+            "disagree_count": 133,
+            "disagree_pct": 7.2
+          },
+          "[1.0,1.5)": {
+            "n": 1717,
+            "disagree_count": 12,
+            "disagree_pct": 0.7
+          },
+          "[1.5,inf)": {
+            "n": 4357,
+            "disagree_count": 1,
+            "disagree_pct": 0.02
+          }
+        }
+      },
+      "published_fracbnn": {
+        "N": 10000,
+        "hls_acc_pct": 88.11,
+        "hls_correct": 8811,
+        "pt_b1_acc_pct": 89.1,
+        "pt_b1_correct": 8910,
+        "pt_b100_acc_pct": 89.09,
+        "top1_agree_vs_b1": 9245,
+        "top1_agree_vs_b1_pct": 92.45,
+        "paired_vs_b1": {
+          "b_hls_only": 261,
+          "c_pt_only": 360,
+          "drop_pt": 0.99,
+          "se_unrounded_pt": 0.24919871588754222,
+          "ci95_pt": [
+            0.5,
+            1.48
+          ]
+        },
+        "raw_margin_bins": {
+          "[0,1)": {
+            "n": 726,
+            "disagree_count": 339,
+            "disagree_pct": 46.69
+          },
+          "[1,3)": {
+            "n": 1327,
+            "disagree_count": 324,
+            "disagree_pct": 24.42
+          },
+          "[3,6)": {
+            "n": 1892,
+            "disagree_count": 87,
+            "disagree_pct": 4.6
+          },
+          "[6,10)": {
+            "n": 2289,
+            "disagree_count": 4,
+            "disagree_pct": 0.17
+          },
+          "[10,inf)": {
+            "n": 3766,
+            "disagree_count": 1,
+            "disagree_pct": 0.03
+          }
+        },
+        "pt_b1_global_logit_std": 7.800476551055908,
+        "scale_normalized_margin_bins": {
+          "[0,0.25)": {
+            "n": 1391,
+            "disagree_count": 549,
+            "disagree_pct": 39.47
+          },
+          "[0.25,0.5)": {
+            "n": 1240,
+            "disagree_count": 163,
+            "disagree_pct": 13.15
+          },
+          "[0.5,1.0)": {
+            "n": 2376,
+            "disagree_count": 42,
+            "disagree_pct": 1.77
+          },
+          "[1.0,1.5)": {
+            "n": 2102,
+            "disagree_count": 1,
+            "disagree_pct": 0.05
+          },
+          "[1.5,inf)": {
+            "n": 2891,
+            "disagree_count": 0,
+            "disagree_pct": 0.0
+          }
+        }
+      }
+    }
+  },
+  "stage3c_pristine_header_control": {
+    "pristine_commit": "56b7167",
+    "comparisons": {
+      "pristine_vs_published": {
+        "conv_exact": "1/1",
+        "wt_total": 149,
+        "wt_bit_identical": 1,
+        "wt_fix_wt_identical_only": 143,
+        "wt_different": 5,
+        "diff_details": [
+          [
+            "layer2_2_bn3_bias_fix",
+            64,
+            1,
+            9.77372700006196e-06
+          ],
+          [
+            "layer3_0_bn3_weight_fix",
+            64,
+            1,
+            5.715902000003048e-05
+          ],
+          [
+            "layer3_1_bn4_weight_fix",
+            64,
+            1,
+            2.330917500004137e-05
+          ],
+          [
+            "layer3_2_bn3_weight_fix",
+            64,
+            1,
+            2.1812379999985865e-05
+          ],
+          [
+            "layer3_2_bn4_weight_fix",
+            64,
+            1,
+            7.463663999995873e-05
+          ]
+        ],
+        "gate_nonzero": [
+          672,
+          0
+        ]
+      },
+      "pristine_vs_ada_kd": {
+        "conv_exact": "0/1",
+        "wt_total": 149,
+        "wt_bit_identical": 1,
+        "wt_fix_wt_identical_only": 0,
+        "wt_different": 148,
+        "diff_details": [
+          [
+            "bn1_weight_fix",
+            64,
+            15,
+            0.0223007797893
+          ],
+          [
+            "bn1_bias_fix",
+            64,
+            16,
+            1.986477249408
+          ],
+          [
+            "layer1_0_rprelu1_shift_x_bias_fix",
+            64,
+            16,
+            0.731003676846
+          ],
+          [
+            "layer1_0_rprelu1_shift_y_bias_fix",
+            64,
+            16,
+            0.3496445799737644
+          ],
+          [
+            "layer1_0_rprelu1_prelu_weight_fix",
+            64,
+            16,
+            0.764734375493
+          ],
+          [
+            "layer1_0_rprelu2_shift_x_bias_fix",
+            64,
+            16,
+            0.920968984273
+          ],
+          [
+            "layer1_0_rprelu2_shift_y_bias_fix",
+            64,
+            16,
+            0.44208086150749
+          ],
+          [
+            "layer1_0_rprelu2_prelu_weight_fix",
+            64,
+            16,
+            0.956857098889
+          ],
+          [
+            "layer1_0_conv1_threshold_fix",
+            64,
+            16,
+            3.0040274
+          ],
+          [
+            "layer1_0_bn1_weight_fix",
+            64,
+            14,
+            0.0708909634129
+          ],
+          [
+            "layer1_0_bn1_bias_fix",
+            64,
+            16,
+            1.005962846793
+          ],
+          [
+            "layer1_0_conv2_threshold_fix",
+            64,
+            16,
+            3.0087755
+          ],
+          [
+            "layer1_0_bn2_weight_fix",
+            64,
+            15,
+            0.168127509773
+          ],
+          [
+            "layer1_0_bn2_bias_fix",
+            64,
+            16,
+            1.29942061394
+          ],
+          [
+            "layer1_0_bn3_weight_fix",
+            64,
+            15,
+            0.59032773563
+          ],
+          [
+            "layer1_0_bn3_bias_fix",
+            64,
+            16,
+            2.13552376343
+          ],
+          [
+            "layer1_0_bn4_weight_fix",
+            64,
+            16,
+            0.6407021469099999
+          ],
+          [
+            "layer1_0_bn4_bias_fix",
+            64,
+            16,
+            2.166248566772
+          ],
+          [
+            "layer1_1_rprelu1_shift_x_bias_fix",
+            64,
+            16,
+            0.719953770879
+          ],
+          [
+            "layer1_1_rprelu1_shift_y_bias_fix",
+            64,
+            16,
+            0.39241968811074884
+          ],
+          [
+            "layer1_1_rprelu1_prelu_weight_fix",
+            64,
+            16,
+            0.6311332908489999
+          ],
+          [
+            "layer1_1_rprelu2_shift_x_bias_fix",
+            64,
+            15,
+            0.689161837706
+          ],
+          [
+            "layer1_1_rprelu2_shift_y_bias_fix",
+            64,
+            16,
+            0.303011785542543
+          ],
+          [
+            "layer1_1_rprelu2_prelu_weight_fix",
+            64,
+            16,
+            1.02814669268
+          ],
+          [
+            "layer1_1_conv1_threshold_fix",
+            64,
+            16,
+            3.005516
+          ],
+          [
+            "layer1_1_bn1_weight_fix",
+            64,
+            15,
+            0.074938289593
+          ],
+          [
+            "layer1_1_bn1_bias_fix",
+            64,
+            16,
+            1.95104943572
+          ],
+          [
+            "layer1_1_conv2_threshold_fix",
+            64,
+            16,
+            3.0201018
+          ],
+          [
+            "layer1_1_bn2_weight_fix",
+            64,
+            15,
+            0.10334755128360001
+          ],
+          [
+            "layer1_1_bn2_bias_fix",
+            64,
+            16,
+            1.132955560262
+          ],
+          [
+            "layer1_1_bn3_weight_fix",
+            64,
+            16,
+            1.3534457657010002
+          ],
+          [
+            "layer1_1_bn3_bias_fix",
+            64,
+            16,
+            2.72205351204
+          ],
+          [
+            "layer1_1_bn4_weight_fix",
+            64,
+            16,
+            1.32815375627
+          ],
+          [
+            "layer1_1_bn4_bias_fix",
+            64,
+            16,
+            2.3783162990999998
+          ],
+          [
+            "layer1_2_rprelu1_shift_x_bias_fix",
+            64,
+            16,
+            0.274766388835
+          ],
+          [
+            "layer1_2_rprelu1_shift_y_bias_fix",
+            64,
+            16,
+            0.3715488251029387
+          ],
+          [
+            "layer1_2_rprelu1_prelu_weight_fix",
+            64,
+            16,
+            0.498405355757
+          ],
+          [
+            "layer1_2_rprelu2_shift_x_bias_fix",
+            64,
+            16,
+            0.46991895818859997
+          ],
+          [
+            "layer1_2_rprelu2_shift_y_bias_fix",
+            64,
+            16,
+            0.5348003416182168
+          ],
+          [
+            "layer1_2_rprelu2_prelu_weight_fix",
+            64,
+            15,
+            1.4242994815499999
+          ],
+          [
+            "layer1_2_conv1_threshold_fix",
+            64,
+            16,
+            3.002369
+          ],
+          [
+            "layer1_2_bn1_weight_fix",
+            64,
+            16,
+            0.10706363433539999
+          ],
+          [
+            "layer1_2_bn1_bias_fix",
+            64,
+            16,
+            0.751227315428
+          ],
+          [
+            "layer1_2_conv2_threshold_fix",
+            64,
+            16,
+            3.0165567
+          ],
+          [
+            "layer1_2_bn2_weight_fix",
+            64,
+            15,
+            0.1307500349683
+          ],
+          [
+            "layer1_2_bn2_bias_fix",
+            64,
+            16,
+            0.634016061658
+          ],
+          [
+            "layer1_2_bn3_weight_fix",
+            64,
+            16,
+            0.80978357462
+          ],
+          [
+            "layer1_2_bn3_bias_fix",
+            64,
+            16,
+            1.71104136093
+          ],
+          [
+            "layer1_2_bn4_weight_fix",
+            64,
+            16,
+            3.29592242471
+          ],
+          [
+            "layer1_2_bn4_bias_fix",
+            64,
+            16,
+            2.01378649662
+          ],
+          [
+            "layer2_0_rprelu1_shift_x_bias_fix",
+            64,
+            32,
+            1.516854780342
+          ],
+          [
+            "layer2_0_rprelu1_shift_y_bias_fix",
+            64,
+            32,
+            0.3399635325496082
+          ],
+          [
+            "layer2_0_rprelu1_prelu_weight_fix",
+            64,
+            32,
+            1.006810129939
+          ],
+          [
+            "layer2_0_rprelu2_shift_x_bias_fix",
+            64,
+            32,
+            0.645811599838
+          ],
+          [
+            "layer2_0_rprelu2_shift_y_bias_fix",
+            64,
+            31,
+            0.3093600425304693
+          ],
+          [
+            "layer2_0_rprelu2_prelu_weight_fix",
+            64,
+            32,
+            1.055550278598
+          ],
+          [
+            "layer2_0_conv1_threshold_fix",
+            64,
+            32,
+            3.0043933
+          ],
+          [
+            "layer2_0_bn1_weight_fix",
+            64,
+            30,
+            0.0555817443657
+          ],
+          [
+            "layer2_0_bn1_bias_fix",
+            64,
+            32,
+            1.2079437982869998
+          ],
+          [
+            "layer2_0_conv2_threshold_fix",
+            64,
+            32,
+            3.0095305
+          ],
+          [
+            "layer2_0_bn2_weight_fix",
+            64,
+            30,
+            0.0615749325097
+          ],
+          [
+            "layer2_0_bn2_bias_fix",
+            64,
+            32,
+            1.07047035428
+          ],
+          [
+            "layer2_0_bn3_weight_fix",
+            64,
+            32,
+            0.7857845159399999
+          ],
+          [
+            "layer2_0_bn3_bias_fix",
+            64,
+            32,
+            2.391357830959
+          ],
+          [
+            "layer2_0_bn4_weight_fix",
+            64,
+            32,
+            0.5584888556030001
+          ],
+          [
+            "layer2_0_bn4_bias_fix",
+            64,
+            31,
+            2.13972184913
+          ],
+          [
+            "layer2_1_rprelu1_shift_x_bias_fix",
+            64,
+            32,
+            0.5107723558489
+          ],
+          [
+            "layer2_1_rprelu1_shift_y_bias_fix",
+            64,
+            32,
+            0.2997751199772219
+          ],
+          [
+            "layer2_1_rprelu1_prelu_weight_fix",
+            64,
+            31,
+            0.851542105188
+          ],
+          [
+            "layer2_1_rprelu2_shift_x_bias_fix",
+            64,
+            31,
+            0.37016297925700004
+          ],
+          [
+            "layer2_1_rprelu2_shift_y_bias_fix",
+            64,
+            32,
+            0.21805023780926708
+          ],
+          [
+            "layer2_1_rprelu2_prelu_weight_fix",
+            64,
+            32,
+            0.9299800709030001
+          ],
+          [
+            "layer2_1_conv1_threshold_fix",
+            64,
+            32,
+            3.010782
+          ],
+          [
+            "layer2_1_bn1_weight_fix",
+            64,
+            29,
+            0.050864243874
+          ],
+          [
+            "layer2_1_bn1_bias_fix",
+            64,
+            32,
+            0.9156000048699999
+          ],
+          [
+            "layer2_1_conv2_threshold_fix",
+            64,
+            32,
+            3.00842
+          ],
+          [
+            "layer2_1_bn2_weight_fix",
+            64,
+            28,
+            0.043592799166699996
+          ],
+          [
+            "layer2_1_bn2_bias_fix",
+            64,
+            32,
+            0.828465048916
+          ],
+          [
+            "layer2_1_bn3_weight_fix",
+            64,
+            32,
+            0.98290958131
+          ],
+          [
+            "layer2_1_bn3_bias_fix",
+            64,
+            32,
+            1.750450859515
+          ],
+          [
+            "layer2_1_bn4_weight_fix",
+            64,
+            32,
+            0.6140723936030001
+          ],
+          [
+            "layer2_1_bn4_bias_fix",
+            64,
+            32,
+            1.16933305954671
+          ],
+          [
+            "layer2_2_rprelu1_shift_x_bias_fix",
+            64,
+            32,
+            0.429940752719
+          ],
+          [
+            "layer2_2_rprelu1_shift_y_bias_fix",
+            64,
+            32,
+            0.2685866915665352
+          ],
+          [
+            "layer2_2_rprelu1_prelu_weight_fix",
+            64,
+            32,
+            0.82846577835
+          ],
+          [
+            "layer2_2_rprelu2_shift_x_bias_fix",
+            64,
+            32,
+            0.6961941657924301
+          ],
+          [
+            "layer2_2_rprelu2_shift_y_bias_fix",
+            64,
+            31,
+            0.3435955938311294
+          ],
+          [
+            "layer2_2_rprelu2_prelu_weight_fix",
+            64,
+            32,
+            0.9756487576949999
+          ],
+          [
+            "layer2_2_conv1_threshold_fix",
+            64,
+            32,
+            3.013602
+          ],
+          [
+            "layer2_2_bn1_weight_fix",
+            64,
+            31,
+            0.0343034871567
+          ],
+          [
+            "layer2_2_bn1_bias_fix",
+            64,
+            32,
+            0.8088577112669001
+          ],
+          [
+            "layer2_2_conv2_threshold_fix",
+            64,
+            32,
+            3.0173538
+          ],
+          [
+            "layer2_2_bn2_weight_fix",
+            64,
+            31,
+            0.056621975915600004
+          ],
+          [
+            "layer2_2_bn2_bias_fix",
+            64,
+            32,
+            1.26692914523
+          ],
+          [
+            "layer2_2_bn3_weight_fix",
+            64,
+            31,
+            0.6266522981939999
+          ],
+          [
+            "layer2_2_bn3_bias_fix",
+            64,
+            32,
+            1.425394769498
+          ],
+          [
+            "layer2_2_bn4_weight_fix",
+            64,
+            32,
+            0.8429750249400001
+          ],
+          [
+            "layer2_2_bn4_bias_fix",
+            64,
+            32,
+            1.29768169594
+          ],
+          [
+            "layer3_0_rprelu1_shift_x_bias_fix",
+            64,
+            64,
+            0.511447993179
+          ],
+          [
+            "layer3_0_rprelu1_shift_y_bias_fix",
+            64,
+            63,
+            0.1666095169645502
+          ],
+          [
+            "layer3_0_rprelu1_prelu_weight_fix",
+            64,
+            64,
+            1.038016348908
+          ],
+          [
+            "layer3_0_rprelu2_shift_x_bias_fix",
+            64,
+            64,
+            0.889472084023
+          ],
+          [
+            "layer3_0_rprelu2_shift_y_bias_fix",
+            64,
+            61,
+            0.13660750647667613
+          ],
+          [
+            "layer3_0_rprelu2_prelu_weight_fix",
+            64,
+            64,
+            0.758081200992
+          ],
+          [
+            "layer3_0_conv1_threshold_fix",
+            64,
+            64,
+            3.0070424
+          ],
+          [
+            "layer3_0_bn1_weight_fix",
+            64,
+            58,
+            0.0460107813504
+          ],
+          [
+            "layer3_0_bn1_bias_fix",
+            64,
+            64,
+            1.0115276284926
+          ],
+          [
+            "layer3_0_conv2_threshold_fix",
+            64,
+            64,
+            3.012783
+          ],
+          [
+            "layer3_0_bn2_weight_fix",
+            64,
+            57,
+            0.0453337209761
+          ],
+          [
+            "layer3_0_bn2_bias_fix",
+            64,
+            63,
+            2.38374543239
+          ],
+          [
+            "layer3_0_bn3_weight_fix",
+            64,
+            64,
+            1.025734959198
+          ],
+          [
+            "layer3_0_bn3_bias_fix",
+            64,
+            64,
+            1.894282410532
+          ],
+          [
+            "layer3_0_bn4_weight_fix",
+            64,
+            64,
+            0.54153722793
+          ],
+          [
+            "layer3_0_bn4_bias_fix",
+            64,
+            64,
+            1.121954892923
+          ],
+          [
+            "layer3_1_rprelu1_shift_x_bias_fix",
+            64,
+            64,
+            0.726359664629
+          ],
+          [
+            "layer3_1_rprelu1_shift_y_bias_fix",
+            64,
+            62,
+            0.1408003855872987
+          ],
+          [
+            "layer3_1_rprelu1_prelu_weight_fix",
+            64,
+            64,
+            0.797951106515
+          ],
+          [
+            "layer3_1_rprelu2_shift_x_bias_fix",
+            64,
+            64,
+            0.5349769275967
+          ],
+          [
+            "layer3_1_rprelu2_shift_y_bias_fix",
+            64,
+            63,
+            0.2126750208753607
+          ],
+          [
+            "layer3_1_rprelu2_prelu_weight_fix",
+            64,
+            64,
+            0.6972175577599999
+          ],
+          [
+            "layer3_1_conv1_threshold_fix",
+            64,
+            64,
+            3.0161047
+          ],
+          [
+            "layer3_1_bn1_weight_fix",
+            64,
+            56,
+            0.0318427702234
+          ],
+          [
+            "layer3_1_bn1_bias_fix",
+            64,
+            64,
+            1.7615781070235998
+          ],
+          [
+            "layer3_1_conv2_threshold_fix",
+            64,
+            64,
+            3.0233393
+          ],
+          [
+            "layer3_1_bn2_weight_fix",
+            64,
+            60,
+            0.028368564015100003
+          ],
+          [
+            "layer3_1_bn2_bias_fix",
+            64,
+            63,
+            1.340832267249
+          ],
+          [
+            "layer3_1_bn3_weight_fix",
+            64,
+            64,
+            0.456355330992
+          ],
+          [
+            "layer3_1_bn3_bias_fix",
+            64,
+            64,
+            0.7732692766472999
+          ],
+          [
+            "layer3_1_bn4_weight_fix",
+            64,
+            64,
+            0.3493142401399999
+          ],
+          [
+            "layer3_1_bn4_bias_fix",
+            64,
+            64,
+            0.6136627772100001
+          ],
+          [
+            "layer3_2_rprelu1_shift_x_bias_fix",
+            64,
+            64,
+            1.10038858119
+          ],
+          [
+            "layer3_2_rprelu1_shift_y_bias_fix",
+            64,
+            62,
+            0.2632425376296161
+          ],
+          [
+            "layer3_2_rprelu1_prelu_weight_fix",
+            64,
+            64,
+            0.500159747697
+          ],
+          [
+            "layer3_2_rprelu2_shift_x_bias_fix",
+            64,
+            64,
+            0.8555936964693
+          ],
+          [
+            "layer3_2_rprelu2_shift_y_bias_fix",
+            64,
+            63,
+            0.6145042558250297
+          ],
+          [
+            "layer3_2_rprelu2_prelu_weight_fix",
+            64,
+            64,
+            0.9187909438699999
+          ],
+          [
+            "layer3_2_conv1_threshold_fix",
+            64,
+            64,
+            3.0298128
+          ],
+          [
+            "layer3_2_bn1_weight_fix",
+            64,
+            62,
+            0.0449460376336
+          ],
+          [
+            "layer3_2_bn1_bias_fix",
+            64,
+            64,
+            1.4754683598045
+          ],
+          [
+            "layer3_2_conv2_threshold_fix",
+            64,
+            64,
+            3.018844
+          ],
+          [
+            "layer3_2_bn2_weight_fix",
+            64,
+            62,
+            0.08242003508559999
+          ],
+          [
+            "layer3_2_bn2_bias_fix",
+            64,
+            64,
+            2.4477123819099997
+          ],
+          [
+            "layer3_2_bn3_weight_fix",
+            64,
+            63,
+            0.5158593492
+          ],
+          [
+            "layer3_2_bn3_bias_fix",
+            64,
+            63,
+            0.66245646562
+          ],
+          [
+            "layer3_2_bn4_weight_fix",
+            64,
+            63,
+            2.4812271966399995
+          ],
+          [
+            "layer3_2_bn4_bias_fix",
+            64,
+            64,
+            3.1578518512800002
+          ],
+          [
+            "linear_weight_fix",
+            640,
+            640,
+            2.4186621744799996
+          ],
+          [
+            "linear_bias_fix",
+            10,
+            10,
+            0.2939325894326
+          ]
+        ],
+        "gate_nonzero": [
+          672,
+          106
+        ]
+      }
+    },
+    "conclusion": "Pristine 56b7167 headers encode Published FracBNN (fracbnn-cifar10.pt) for conv_weights and BN/RPReLU/threshold constants (conv_weights exact, 144/149 weights arrays equal within FIX_WT rounding, 5/149 differ in 1/64 element across half-LSB tie, max abs float diff 7.46e-5), plus 672 nonzero gate_mask entries vs all-zero in fracbnn export. N=1000 pristine C-sim skipped per rule."
+  },
+  "stage3d_baseline_no_gate": {
+    "commit": "7926182",
+    "flags": [
+      "-DBASELINE_NO_GATE",
+      "-DKEEP_CONV1_LSB (optional)"
+    ],
+    "mutual_exclusion_test": "Passed (#error 'BASELINE_NO_GATE and STATIC_GATES are mutually exclusive', exit 1)",
+    "runs": [
+      {
+        "weights": "Published FracBNN",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "flags": "-DBASELINE_NO_GATE",
+        "N": 100,
+        "clean_and_poison": true,
+        "acc_pct": 92.0,
+        "counters": "msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h3c_fix_100.bin"
+      },
+      {
+        "weights": "Published FracBNN",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "flags": "-DBASELINE_NO_GATE -DKEEP_CONV1_LSB",
+        "N": 100,
+        "acc_pct": 92.0,
+        "counters": "msb=45 lsb=45 (conv1=3 conv1_skipped=0 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h3c_fix_100.bin"
+      },
+      {
+        "weights": "Published FracBNN",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "flags": "-DBASELINE_NO_GATE",
+        "N": 1000,
+        "acc_pct": 89.1,
+        "counters": "msb=45 lsb=42 (conv1=0 conv1_skipped=3 gated=42 gated_skipped=0)",
+        "byte_identical_to": "logits_h3c_fix_1000.bin"
+      },
+      {
+        "weights": "Ada-KD seed42",
+        "types": "FIX_FM_acc<16,9>, FIX_WT<12,4>",
+        "flags": "-DSTATIC_GATES",
+        "N": 100,
+        "acc_pct": 91.0,
+        "byte_identical_to": "logits_h3b_fix_100.bin"
+      }
+    ]
+  },
+  "stage3e_h4_synthesis": {
+    "part": "xczu3eg-sbva484-1-e",
+    "clock_target_ns": 4.0,
+    "clock_uncertainty_pct": 12.5,
+    "xczu3eg_available": {
+      "BRAM_18K": 432,
+      "DSP48E": 360,
+      "FF": 141120,
+      "LUT": 70560
+    },
+    "cycle_model_estimated": {
+      "label": "ESTIMATED",
+      "baseline_cycles": 91663,
+      "h23_tile_skip_saving_cycles": 1344,
+      "h25_conv1_lsb_skip_saving_cycles": 3312,
+      "combined_ada_saving_cycles": 4656,
+      "combined_ada_cycles": 87007
+    },
+    "rows": {
+      "apr5_reference_whole_btp": {
+        "label": "MEASURED (Vivado HLS 2019.2 csynth report, Apr 5, not post-route)",
+        "report_path": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "clock_target_ns": 4.0,
+        "clock_estimated_ns": 5.18,
+        "clock_uncertainty_ns": 0.5,
+        "timing_met": false,
+        "latency_cycles_min": 28120,
+        "latency_cycles_max": 232782,
+        "interval_min": 28120,
+        "interval_max": 232782,
+        "totals": {
+          "BRAM_18K": 546,
+          "DSP48E": 108,
+          "FF": 91605,
+          "LUT": 207431,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 126.39,
+          "DSP48E": 30.0,
+          "FF": 64.91,
+          "LUT": 293.98
+        },
+        "pct_of_xczu3eg_rpt": {
+          "BRAM_18K": 126,
+          "DSP48E": 30,
+          "FF": 64,
+          "LUT": 293,
+          "URAM": 0
+        },
+        "fits_resources_le_100pct": false,
+        "fits_resources_and_timing": false,
+        "fcmp_instance_count": 16,
+        "fcmp_lines_sample": [
+          "    |FracNet_T_fcmp_32ePU_U1388       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1389       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1390       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1391       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1392       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|"
+        ],
+        "gate_mask_lines": [
+          "    |gate_mask_U         |FracNet_T_gate_mask   |       16|   0|   0|    0|   672|   32|     1|        21504|",
+          "    |gate_mask_address0                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address1                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address10                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address11                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address12                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address13                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address14                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address15                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address2                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address3                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address4                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address5                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address6                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address7                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address8                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address9                                    |   56|         13|   10|        130|"
+        ]
+      },
+      "R0_pristine_56b7167": {
+        "label": "MEASURED (Vivado HLS 2019.2 csynth report, not post-route)",
+        "csynth_elapsed_sec": 4842.509,
+        "report_path": "/home/somasai/Downloads/Adafracbnn/results/hls_3e_r0_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "clock_target_ns": 4.0,
+        "clock_estimated_ns": 5.18,
+        "clock_uncertainty_ns": 0.5,
+        "timing_met": false,
+        "latency_cycles_min": 28120,
+        "latency_cycles_max": 232782,
+        "interval_min": 28120,
+        "interval_max": 232782,
+        "totals": {
+          "BRAM_18K": 546,
+          "DSP48E": 108,
+          "FF": 91605,
+          "LUT": 207431,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 126.39,
+          "DSP48E": 30.0,
+          "FF": 64.91,
+          "LUT": 293.98
+        },
+        "pct_of_xczu3eg_rpt": {
+          "BRAM_18K": 126,
+          "DSP48E": 30,
+          "FF": 64,
+          "LUT": 293,
+          "URAM": 0
+        },
+        "fits_resources_le_100pct": false,
+        "fits_resources_and_timing": false,
+        "fcmp_instance_count": 16,
+        "fcmp_lines_sample": [
+          "    |FracNet_T_fcmp_32ePU_U1388       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1389       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1390       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1391       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|",
+          "    |FracNet_T_fcmp_32ePU_U1392       |FracNet_T_fcmp_32ePU    |        0|      0|     66|     66|    0|"
+        ],
+        "gate_mask_lines": [
+          "    |gate_mask_U         |FracNet_T_gate_mask   |       16|   0|   0|    0|   672|   32|     1|        21504|",
+          "    |gate_mask_address0                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address1                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address10                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address11                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address12                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address13                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address14                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address15                                   |   56|         13|   10|        130|",
+          "    |gate_mask_address2                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address3                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address4                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address5                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address6                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address7                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address8                                    |   56|         13|   10|        130|",
+          "    |gate_mask_address9                                    |   56|         13|   10|        130|"
+        ]
+      },
+      "R1_baseline_no_gate": {
+        "label": "MEASURED (Vivado HLS 2019.2 csynth report, not post-route)",
+        "csynth_elapsed_sec": 4369.708,
+        "report_path": "/home/somasai/Downloads/Adafracbnn/results/hls_3e_r1_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "clock_target_ns": 4.0,
+        "clock_estimated_ns": 5.879,
+        "clock_uncertainty_ns": 0.5,
+        "timing_met": false,
+        "latency_cycles_min": 27718,
+        "latency_cycles_max": 229356,
+        "interval_min": 27718,
+        "interval_max": 229356,
+        "totals": {
+          "BRAM_18K": 530,
+          "DSP48E": 108,
+          "FF": 89045,
+          "LUT": 193581,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 122.69,
+          "DSP48E": 30.0,
+          "FF": 63.1,
+          "LUT": 274.35
+        },
+        "pct_of_xczu3eg_rpt": {
+          "BRAM_18K": 122,
+          "DSP48E": 30,
+          "FF": 63,
+          "LUT": 274,
+          "URAM": 0
+        },
+        "fits_resources_le_100pct": false,
+        "fits_resources_and_timing": false,
+        "fcmp_instance_count": 0,
+        "fcmp_lines_sample": [],
+        "gate_mask_lines": []
+      },
+      "R2_ada_static_gates_h23_h25": {
+        "status": "NOT AVAILABLE",
+        "reason": "Stopped at R1 gate: R1 exceeds xczu3eg device limits (BRAM_18K 122%, LUT 274%, est. clk 5.879 ns > 4.00 ns)."
+      },
+      "R3_ada_widened_optional": {
+        "status": "NOT AVAILABLE",
+        "reason": "Stopped at R1 gate."
+      }
+    },
+    "r0_vs_apr5_and_r1_analysis": {
+      "r0_vs_apr5_diff": "R0 reproduces the Apr-5 Updated_BTP report identically across every utilization count (546 BRAM_18K, 108 DSP48E, 91605 FF, 207431 LUT, 0 URAM), clock estimate (5.180 ns), and latency/interval (28120..232782).",
+      "r1_vs_r0_diff": "Removing gates in R1 eliminates gate_mask_U (-16 BRAM_18K) and 16 fcmp_32ePU comparators (-1056 FF, -1056 LUT) plus control/mux LUTs (-13850 LUT total, -2560 FF total), and trims latency min/max (-402/-3426 cycles from H2.5 Conv1 LSB skip + gate removal), while global binding places the critical path on call_ln196 -> binary_conv3x3_tile (5.879 ns vs 5.180 ns).",
+      "why_r1_exceeds_xczu3eg": "Even without gates, binary_conv3x3_tile alone requires 294 BRAM_18K (68%) and 94,717 LUT (134%) because conv_weight_all (16x9 = 144 ROMs of 45x64 bits) synthesizes to 144x2 = 288 BRAM_18K blocks alongside 144 unrolled compute_engine_64 instances (508 LUT each), and top-level out_buf/msb_fmap buffers add 216 BRAM_18K (total 530 BRAM_18K = 122%, 193,581 LUT = 274%)."
+    },
+    "cosim_1_image": {
+      "R1": {
+        "status": "NOT AVAILABLE",
+        "reason": "Stopped at R1 gate."
+      },
+      "R2": {
+        "status": "NOT AVAILABLE",
+        "reason": "Stopped at R1 gate."
+      }
+    },
+    "h26_gate_rom_analysis": {
+      "measured_in_r0_and_apr5": {
+        "label": "MEASURED (Vivado HLS 2019.2 csynth report, R0/Apr-5)",
+        "gate_mask_U": "16 BRAM_18K (672 x 32-bit ROM)",
+        "fcmp_32ePU": "16 instances x (66 FF, 66 LUT) = 1056 FF, 1056 LUT",
+        "gate_mask_address_mux_or_lut": "16 gate_mask_address ports reported alongside muxes"
+      },
+      "r2_status": "NOT AVAILABLE (R2 stopped at R1 gate)",
+      "estimated_h26_saving": "ESTIMATED: ~16 BRAM_18K, ~1,056 FF, ~1,900 LUT (not implemented)."
+    }
+  }
+}
