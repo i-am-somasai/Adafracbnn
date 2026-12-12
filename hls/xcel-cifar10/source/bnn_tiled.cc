@@ -119,6 +119,9 @@ void FracNet_T(
 #pragma HLS ALLOCATION instances=binary_conv3x3_tile limit=1 function
 #pragma HLS ALLOCATION instances=bn_relu_shortcut limit=1 function
 #pragma HLS ALLOCATION instances=quant_and_pack limit=1 function
+#ifdef MEM_OPT
+#pragma HLS RESOURCE variable=conv_weight_all core=ROM_1P_LUTRAM
+#endif
 
     uint64 msb_fmap[3][WIDTH][WIDTH];
 #pragma HLS ARRAY_PARTITION variable=msb_fmap complete dim=1
