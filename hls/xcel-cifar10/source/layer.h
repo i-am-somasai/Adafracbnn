@@ -31,6 +31,34 @@ void quant_and_pack(
 		int in_channels
 )
 {
+#ifdef OPT_QPACK
+#pragma HLS ARRAY_PARTITION variable=prior_outputs complete dim=1
+#pragma HLS ARRAY_PARTITION variable=prior_outputs complete dim=2
+#pragma HLS ARRAY_PARTITION variable=msb_buffer complete dim=1
+	LOOP_Quant_Pack_row:
+	for (int row = 0; row < H_fmap; row++) {
+#pragma HLS LOOP_TRIPCOUNT min=8 max=32
+		LOOP_Quant_Pack_col:
+		for (int col = 0; col < H_fmap; col++) {
+#pragma HLS LOOP_TRIPCOUNT min=8 max=32
+#pragma HLS PIPELINE II=1
+			uint64 msb_word = 0;
+			uint64 lsb_word = 0;
+			for (int ch_t = 0; ch_t < CHANNEL_OUT/CHANNEL_OUT_T; ch_t++) {
+				int channel_start = ch_t * CHANNEL_OUT_T;
+				for (int ch_offset = 0; ch_offset < CHANNEL_OUT_T; ch_offset++) {
+					FIX_FM_acc raw_input = prior_outputs[ch_t][ch_offset][row][col];
+					int ch = channel_start + ch_offset;
+					uint2 val = (ch < in_channels) ? to2bit(raw_input) : (uint2)0;
+					msb_word[63 - ch] = val[1];
+					lsb_word[63 - ch] = val[0];
+				}
+			}
+			msb_buffer[0][row][col] = msb_word;
+			msb_buffer[1][row][col] = lsb_word;
+		}
+	}
+#else
 	uint2 val = 0;
 	LOOP_Quant_Pack:
 	for (int ch_t=0; ch_t<CHANNEL_OUT/CHANNEL_OUT_T; ch_t++){
@@ -52,6 +80,7 @@ void quant_and_pack(
 			}
 		}
 	}
+#endif
 }
 
 /* Batchnorm layer for the input conv layer (No activation functions) */
