@@ -1,0 +1,860 @@
+{
+  "stage": "Stage 5 (5A-5D; halted at 5C2 stop rule: R2f_memopt post-route WNS=-0.397 ns < 0 at 4 ns)",
+  "status": "STOPPED_AT_5C2_TIMING_VIOLATION_ON_R2F_MEMOPT",
+  "accuracy_reference_unchanged_by_construction": {
+    "source": "Stage 1 / Stage 3 reports (C-sim 10,000 images, as-shipped FIX_FM_acc<16,9> / FIX_WT<12,4>)",
+    "ada_kd_seed42_static_gates": {
+      "acc_pct": 86.51,
+      "correct_of_10000": 8651,
+      "pt_b1_pct": 87.14
+    },
+    "published_fracbnn_baseline": {
+      "acc_pct": 88.11,
+      "correct_of_10000": 8811,
+      "pt_b1_pct": 89.1
+    },
+    "stage5_macro_csim_byte_identity": "All macros verified byte-identical (cmp -s) at N=100 (clean + HLS_POISON_OUT_BUF_T1=1) and N=1000 for both Ada STATIC_GATES (863/1000) and Baseline BASELINE_NO_GATE (891/1000)."
+  },
+  "stage5a_cycle_profile_stage4_baselines": {
+    "R1_measured_cycles": 94156,
+    "R2_measured_cycles": 91916,
+    "breakdown": [
+      {
+        "unit": "quant_and_pack (4H^2+5, II=1)",
+        "calls_r1": 18,
+        "calls_r2": 18,
+        "cycles_per_call": "4101/1029/261 (H=32/16/8; 7,6,5)",
+        "r1_cycles": 36186,
+        "r1_pct": 38.43,
+        "r2_cycles": 36186,
+        "r2_pct": 39.37
+      },
+      {
+        "unit": "binary_conv3x3_tile",
+        "calls_r1": 87,
+        "calls_r2": 73,
+        "cycles_per_call": "R1 1104/304/96; R2 1102/302/94",
+        "r1_cycles": 33328,
+        "r1_pct": 35.4,
+        "r2_cycles": 31006,
+        "r2_pct": 33.73
+      },
+      {
+        "unit": "bn_relu_shortcut (H^2+18, II=1)",
+        "calls_r1": 42,
+        "calls_r2": 42,
+        "cycles_per_call": "1042/274/82 (6,12,24)",
+        "r1_cycles": 11508,
+        "r1_pct": 12.22,
+        "r2_cycles": 11508,
+        "r2_pct": 12.52
+      },
+      {
+        "unit": "LOOP_GetImg (II=2, 96x32 bursts)",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "7014",
+        "r1_cycles": 7014,
+        "r1_pct": 7.45,
+        "r2_cycles": 7014,
+        "r2_pct": 7.63
+      },
+      {
+        "unit": "avgpool_concat",
+        "calls_r1": 2,
+        "calls_r2": 2,
+        "cycles_per_call": "1550 (H=16,c=16), 921 (H=8,c=32)",
+        "r1_cycles": 2471,
+        "r1_pct": 2.62,
+        "r2_cycles": 2471,
+        "r2_pct": 2.69
+      },
+      {
+        "unit": "global_buffer_init_0 (33x33, II=1)",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "1089",
+        "r1_cycles": 1089,
+        "r1_pct": 1.16,
+        "r2_cycles": 1089,
+        "r2_pct": 1.18
+      },
+      {
+        "unit": "bn1 (32x32, II=1)",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "1030 (R1) / 1029 (R2)",
+        "r1_cycles": 1030,
+        "r1_pct": 1.09,
+        "r2_cycles": 1029,
+        "r2_pct": 1.12
+      },
+      {
+        "unit": "avgpool_8x8",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "425",
+        "r1_cycles": 425,
+        "r1_pct": 0.45,
+        "r2_cycles": 425,
+        "r2_pct": 0.46
+      },
+      {
+        "unit": "matmul",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "94",
+        "r1_cycles": 94,
+        "r1_pct": 0.1,
+        "r2_cycles": 94,
+        "r2_pct": 0.1
+      },
+      {
+        "unit": "write_output (non-pipelined)",
+        "calls_r1": 1,
+        "calls_r2": 1,
+        "cycles_per_call": "70",
+        "r1_cycles": 70,
+        "r1_pct": 0.07,
+        "r2_cycles": 70,
+        "r2_pct": 0.08
+      },
+      {
+        "unit": "pool_out_buf_init + linear_out_buf_init",
+        "calls_r1": 2,
+        "calls_r2": 2,
+        "cycles_per_call": "64 + 10",
+        "r1_cycles": 74,
+        "r1_pct": 0.08,
+        "r2_cycles": 74,
+        "r2_pct": 0.08
+      },
+      {
+        "unit": "LOOP_layer2/3 explicit FSM iterations",
+        "calls_r1": 36,
+        "calls_r2": 36,
+        "cycles_per_call": "6 (R1); 9 active/8 skip (R2)",
+        "r1_cycles": 216,
+        "r1_pct": 0.23,
+        "r2_cycles": 310,
+        "r2_pct": 0.34
+      },
+      {
+        "unit": "Accounted subtotal",
+        "calls_r1": "-",
+        "calls_r2": "-",
+        "cycles_per_call": "-",
+        "r1_cycles": 93505,
+        "r1_pct": 99.31,
+        "r2_cycles": 91276,
+        "r2_pct": 99.3
+      },
+      {
+        "unit": "Top FSM glue (Conv1+L1+entry/exit) + AXI cosim handshakes",
+        "calls_r1": "-",
+        "calls_r2": "-",
+        "cycles_per_call": "-",
+        "r1_cycles": 651,
+        "r1_pct": 0.69,
+        "r2_cycles": 640,
+        "r2_pct": 0.7
+      }
+    ],
+    "reconciliation_notes": {
+      "stage2_undershoot": "Downsample layers pass H_fmap_in to pg_conv3x3_tile (bnn_tiled.cc:459 passes 32 for layer2.0.conv1; line 676 passes 16 for layer3.0.conv1), adding +4,864 conv cycles in R1 above the H_fmap_out assumption, plus ~941 loop/top FSM + AXI handshake cycles.",
+      "r1_minus_r2_delta_2240": "4 of the 14 skipped Stage-3 tiles belong to layer3.0.conv1 (kExpectedLayerOn[12]=0), where pg_conv3x3_tile receives H_fmap_in=16 and saves 304 cycles/tile instead of 96 (+832 beyond 14*96=1,344). Adding 73*2=+146 (binary_conv3x3_tile depth 14->11) and +1 (bn1) yields 2,323 sub-call cycles saved; subtracting +94 extra LOOP_layer2/3 FSM states in R2 (310 vs 216) and -11 straight-line FSM difference equals 2,240 cycles exactly."
+    },
+    "dataflow_pingpong_estimate_only": "NOT IMPLEMENTED: duplicating msb_fmap or out_buf_0 for stage overlap requires +12 to +64 BRAM_36K, exceeding xczu3eg's 216-tile BRAM cap."
+  },
+  "stage5b_macros": {
+    "OPT_QPACK": {
+      "commit": "85b50dc",
+      "estimated_saving": 27072,
+      "func_csynth_ii": 1,
+      "func_csynth_lut": 10772,
+      "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub)"
+    },
+    "OPT_GETIMG": {
+      "commit": "fdd44b2",
+      "estimated_saving": 3941,
+      "func_csynth_cycles": "3073 (vs 7014)",
+      "func_csynth_lut": 1045,
+      "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub + solo N=100)"
+    },
+    "OPT_AVGPOOL": {
+      "commit": "7164bf8",
+      "estimated_saving": 1280,
+      "func_csynth_ii": 1,
+      "func_csynth_lut": 11415,
+      "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub + solo N=100 + default no-OPT N=100)"
+    },
+    "MEM_OPT": {
+      "commit": "f558f30",
+      "core": "ROM_1P_LUTRAM",
+      "csim_n100": "PASS byte-identical (Ada & Pub)"
+    }
+  },
+  "rows": {
+    "R1k_official_equivalent": {
+      "row": "R1k",
+      "flags": "-DBASELINE_NO_GATE -DKEEP_CONV1_LSB",
+      "weights": "Published FracBNN",
+      "cosim_1_image": {
+        "cycles": 97468,
+        "latency_us_at_4ns_nominal": 389.872,
+        "note": "MEASURED cosim Verilog Pass, bit-identical to r1_img0_ref.bin"
+      },
+      "csynth_pessimistic": {
+        "totals": {
+          "BRAM_18K": 530,
+          "DSP48E": 108,
+          "FF": 89051,
+          "LUT": 193605,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 122.69,
+          "DSP48E": 30.0,
+          "FF": 63.1,
+          "LUT": 274.38
+        },
+        "clock_estimated_ns": 5.18,
+        "latency_cycles_min": 28012,
+        "latency_cycles_max": 232674
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R1k/reports/utilization.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R1k/reports/timing.rpt",
+        "clb_luts": 49700,
+        "lut_as_logic": 48413,
+        "lut_as_memory": 1287,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 1270,
+        "ff": 36970,
+        "bram_tile_36k_eq": 216.0,
+        "ramb36e2": 109,
+        "ramb18e2": 214,
+        "bram_18k_eq": 432,
+        "dsp": 126,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 70.44,
+          "FF": 26.2,
+          "BRAM_tile": 100.0,
+          "BRAM_18K_eq": 100.0,
+          "DSP": 35.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.953,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.047,
+        "achieved_fmax_mhz": 328.19,
+        "timing_met_at_4ns": true
+      },
+      "postsynth_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postsynth": true,
+        "all_pass": true
+      },
+      "postroute_ooc_4ns": "NOT AVAILABLE",
+      "postroute_caps": "NOT AVAILABLE"
+    },
+    "R1_stage4_baseline": {
+      "row": "R1 (Stage 4)",
+      "flags": "-DBASELINE_NO_GATE (H2.5)",
+      "weights": "Published FracBNN",
+      "cosim_1_image": {
+        "cycles": 94156,
+        "latency_us_at_4ns_nominal": 376.624,
+        "note": "MEASURED Stage 4 cosim Verilog Pass"
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
+        "utilization_rpt": "/home/somasai/hls_scratch/R1/reports/utilization.rpt",
+        "utilization_hier_rpt": "/home/somasai/hls_scratch/R1/reports/utilization_hier.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R1/reports/timing.rpt",
+        "synth_design_elapsed": "00:11:57",
+        "vivado_total_elapsed_sec": 782.0,
+        "vivado_peak_memory_mb_log": 4612.035,
+        "clb_luts": 49599,
+        "lut_as_logic": 48312,
+        "lut_as_memory": 1287,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 1270,
+        "ff": 36961,
+        "bram_tile_36k_eq": 216.0,
+        "ramb36e2": 109,
+        "ramb18e2": 214,
+        "bram_18k_eq": 432,
+        "dsp": 125,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 70.29,
+          "FF": 26.19,
+          "BRAM_tile": 100.0,
+          "BRAM_18K_eq": 100.0,
+          "DSP": 34.72
+        },
+        "wns_ns_at_4ns": 1.065,
+        "tns_ns_at_4ns": 0.0,
+        "failing_endpoints": 0,
+        "achieved_period_ns": 2.935,
+        "achieved_fmax_mhz": 340.72,
+        "fits_resources_le_100pct": true,
+        "timing_met_at_4ns": true,
+        "timing_scope": "meets 4 ns at synthesis level (unplaced nets); post-route NOT AVAILABLE",
+        "critical_path": {
+          "source": "ap_CS_fsm_reg[127]/C",
+          "destination": "grp_binary_conv3x3_tile_fu_5847/ap_phi_reg_pp0_iter10_p_040_2_10_1_1_reg_4760_reg[10]/D",
+          "data_path_delay_ns": 2.927,
+          "logic_ns": 1.146,
+          "route_ns_unplaced": 1.781,
+          "logic_levels": 11
+        },
+        "hier_level1": {
+          "(FracNet_T)_self": {
+            "LUT": 590,
+            "FF": 927,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "binary_conv3x3_tile": {
+            "LUT": 32486,
+            "FF": 22523,
+            "RAMB36": 0,
+            "RAMB18": 196,
+            "DSP": 16
+          },
+          "bn_relu_shortcut": {
+            "LUT": 7894,
+            "FF": 7012,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 98
+          },
+          "avgpool_concat": {
+            "LUT": 2594,
+            "FF": 1544,
+            "RAMB36": 0,
+            "RAMB18": 16,
+            "DSP": 0
+          },
+          "avgpool_8x8": {
+            "LUT": 1955,
+            "FF": 1898,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "quant_and_pack": {
+            "LUT": 1025,
+            "FF": 455,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "bn1": {
+            "LUT": 668,
+            "FF": 755,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "matmul": {
+            "LUT": 664,
+            "FF": 553,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 11
+          }
+        }
+      }
+    },
+    "R2_stage4_ada": {
+      "row": "R2 (Stage 4)",
+      "flags": "-DSTATIC_GATES (H2.3+H2.5)",
+      "weights": "Ada-KD seed42",
+      "cosim_1_image": {
+        "cycles": 91916,
+        "latency_us_at_4ns_nominal": 367.664,
+        "note": "MEASURED Stage 4 manual xelab --O0 + xsim flow"
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
+        "utilization_rpt": "/home/somasai/hls_scratch/R2/reports/utilization.rpt",
+        "utilization_hier_rpt": "/home/somasai/hls_scratch/R2/reports/utilization_hier.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R2/reports/timing.rpt",
+        "synth_design_elapsed": "00:11:35",
+        "vivado_total_elapsed_sec": 772.0,
+        "vivado_peak_memory_mb_log": 4644.266,
+        "vivado_peak_rss_kb": 5666440,
+        "clb_luts": 51445,
+        "lut_as_logic": 51022,
+        "lut_as_memory": 423,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 406,
+        "ff": 38303,
+        "bram_tile_36k_eq": 208.0,
+        "ramb36e2": 117,
+        "ramb18e2": 182,
+        "bram_18k_eq": 416,
+        "dsp": 108,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 72.91,
+          "FF": 27.14,
+          "BRAM_tile": 96.3,
+          "BRAM_18K_eq": 96.3,
+          "DSP": 30.0
+        },
+        "wns_ns_at_4ns": 0.313,
+        "tns_ns_at_4ns": 0.0,
+        "failing_endpoints": 0,
+        "achieved_period_ns": 3.687,
+        "achieved_fmax_mhz": 271.22,
+        "fits_resources_le_100pct": true,
+        "timing_met_at_4ns": true,
+        "timing_scope": "meets 4 ns at synthesis level (unplaced nets); post-route NOT AVAILABLE",
+        "critical_path": {
+          "source": "ap_CS_fsm_reg[93]/C",
+          "destination": "grp_binary_conv3x3_tile_fu_7210/msb_window_buffer_0_1_fu_496_reg[0]/D",
+          "data_path_delay_ns": 3.679,
+          "logic_ns": 1.155,
+          "route_ns_unplaced": 2.524,
+          "logic_levels": 15,
+          "note": "Control-FSM -> msb_fmap read mux tree -> msb_window_buffer register inside binary_conv3x3_tile (not the gate comparator); nets unplaced."
+        },
+        "hier_level1": {
+          "(FracNet_T)_self_incl_gate_mask": {
+            "LUT": 1003,
+            "FF": 1851,
+            "RAMB36": 8,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "fcmp_16x_total": {
+            "LUT": 752,
+            "FF": 512,
+            "LUT_each": 47,
+            "FF_each": 32
+          },
+          "binary_conv3x3_tile": {
+            "LUT": 33803,
+            "FF": 22407,
+            "RAMB36": 0,
+            "RAMB18": 164,
+            "DSP": 0
+          },
+          "bn_relu_shortcut": {
+            "LUT": 7556,
+            "FF": 7038,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 98
+          },
+          "avgpool_concat": {
+            "LUT": 2573,
+            "FF": 1544,
+            "RAMB36": 0,
+            "RAMB18": 16,
+            "DSP": 0
+          },
+          "avgpool_8x8": {
+            "LUT": 1941,
+            "FF": 1898,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "quant_and_pack": {
+            "LUT": 982,
+            "FF": 455,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "bn1": {
+            "LUT": 781,
+            "FF": 771,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 0
+          },
+          "matmul": {
+            "LUT": 685,
+            "FF": 533,
+            "RAMB36": 0,
+            "RAMB18": 0,
+            "DSP": 10
+          }
+        }
+      }
+    },
+    "R1f_optimized_baseline": {
+      "row": "R1f",
+      "flags": "-DBASELINE_NO_GATE -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+      "weights": "Published FracBNN",
+      "cosim_1_image": {
+        "cycles": 61292,
+        "latency_us_at_4ns_nominal": 245.168,
+        "note": "MEASURED cosim Verilog Pass, bit-identical to r1_img0_ref.bin; -37.12% (1.590x) vs R1k"
+      },
+      "csynth_pessimistic": {
+        "totals": {
+          "BRAM_18K": 528,
+          "DSP48E": 108,
+          "FF": 89780,
+          "LUT": 202240,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 122.22,
+          "DSP48E": 30.0,
+          "FF": 63.62,
+          "LUT": 286.62
+        },
+        "clock_estimated_ns": 5.879,
+        "latency_cycles_min": 19556,
+        "latency_cycles_max": 167562
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R1f/reports/utilization.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R1f/reports/timing.rpt",
+        "clb_luts": 51037,
+        "lut_as_logic": 49749,
+        "lut_as_memory": 1288,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 1271,
+        "ff": 38320,
+        "bram_tile_36k_eq": 216.0,
+        "ramb36e2": 109,
+        "ramb18e2": 214,
+        "bram_18k_eq": 432,
+        "dsp": 126,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 72.33,
+          "FF": 27.15,
+          "BRAM_tile": 100.0,
+          "BRAM_18K_eq": 100.0,
+          "DSP": 35.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.91,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.09,
+        "achieved_fmax_mhz": 323.62,
+        "timing_met_at_4ns": true
+      },
+      "postsynth_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postsynth": true,
+        "all_pass": true
+      },
+      "postroute_ooc_4ns": "NOT AVAILABLE",
+      "postroute_caps": "NOT AVAILABLE"
+    },
+    "R2f_optimized_ada": {
+      "row": "R2f",
+      "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+      "weights": "Ada-KD seed42",
+      "cosim_1_image": {
+        "cycles": 59060,
+        "latency_us_at_4ns_nominal": 236.24,
+        "note": "MEASURED manual xelab --O0 + xsim flow, bit-identical to r2_img0_ref.bin; -39.41% (1.650x) vs R1k; -3.64% vs R1f"
+      },
+      "csynth_pessimistic": {
+        "totals": {
+          "BRAM_18K": 538,
+          "DSP48E": 92,
+          "FF": 78718,
+          "LUT": 205196,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 124.54,
+          "DSP48E": 25.56,
+          "FF": 55.78,
+          "LUT": 290.81
+        },
+        "clock_estimated_ns": 5.879,
+        "latency_cycles_min": 16063,
+        "latency_cycles_max": 167489
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R2f/reports/utilization.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R2f/reports/timing.rpt",
+        "clb_luts": 52998,
+        "lut_as_logic": 52574,
+        "lut_as_memory": 424,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 407,
+        "ff": 39563,
+        "bram_tile_36k_eq": 208.0,
+        "ramb36e2": 117,
+        "ramb18e2": 182,
+        "bram_18k_eq": 416,
+        "dsp": 108,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 75.11,
+          "FF": 28.04,
+          "BRAM_tile": 96.3,
+          "BRAM_18K_eq": 96.3,
+          "DSP": 30.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.489,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.511,
+        "achieved_fmax_mhz": 284.82,
+        "timing_met_at_4ns": true
+      },
+      "postsynth_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postsynth": true,
+        "all_pass": true
+      },
+      "postroute_ooc_4ns": "NOT AVAILABLE",
+      "postroute_caps": "NOT AVAILABLE"
+    },
+    "R1f_memopt": {
+      "row": "R1f_memopt",
+      "flags": "-DBASELINE_NO_GATE -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL -DMEM_OPT",
+      "weights": "Published FracBNN",
+      "cosim_1_image": {
+        "cycles": null,
+        "status": "NOT AVAILABLE (cosim not re-run separately for MEM_OPT; N=100 C-sim bit-identical and csynth latency min/max 19556..167562 match R1f)",
+        "latency_us_at_4ns_nominal": null,
+        "note": "No RTL cosim run on R1f_memopt"
+      },
+      "csynth_pessimistic": {
+        "totals": {
+          "BRAM_18K": 240,
+          "DSP48E": 108,
+          "FF": 99131,
+          "LUT": 208784,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 55.56,
+          "DSP48E": 30.0,
+          "FF": 70.25,
+          "LUT": 295.9
+        },
+        "clock_estimated_ns": 5.879,
+        "latency_cycles_min": 19556,
+        "latency_cycles_max": 167562
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/utilization.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/timing.rpt",
+        "clb_luts": 57158,
+        "lut_as_logic": 55870,
+        "lut_as_memory": 1288,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 1271,
+        "ff": 50890,
+        "bram_tile_36k_eq": 118.0,
+        "ramb36e2": 109,
+        "ramb18e2": 18,
+        "bram_18k_eq": 236,
+        "dsp": 126,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 81.01,
+          "FF": 36.06,
+          "BRAM_tile": 54.63,
+          "BRAM_18K_eq": 54.63,
+          "DSP": 35.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.958,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.042,
+        "achieved_fmax_mhz": 328.73,
+        "timing_met_at_4ns": true
+      },
+      "postsynth_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postsynth": true,
+        "all_pass": true
+      },
+      "postroute_ooc_4ns": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/utilization_route.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/timing_route.rpt",
+        "clb_luts": 56073,
+        "lut_as_logic": 55082,
+        "lut_as_memory": 991,
+        "lut_as_dist_ram": 9,
+        "lut_as_srl": 982,
+        "ff": 50800,
+        "bram_tile_36k_eq": 118.0,
+        "ramb36e2": 109,
+        "ramb18e2": 18,
+        "bram_18k_eq": 236,
+        "dsp": 126,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 79.47,
+          "FF": 36.0,
+          "BRAM_tile": 54.63,
+          "BRAM_18K_eq": 54.63,
+          "DSP": 35.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.038,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.962,
+        "achieved_fmax_mhz": 252.4,
+        "timing_met_at_4ns": true,
+        "whs_ns": 0.019,
+        "ths_ns": 0.0,
+        "critical_path_summary": {
+          "data_path_delay_ns": 3.944,
+          "logic_ns": 0.703,
+          "route_ns": 3.241,
+          "logic_levels": 6,
+          "cells": "LUT4=1 LUT5=1 LUT6=4",
+          "source": "ap_CS_fsm_reg[87]/C",
+          "destination": "grp_binary_conv3x3_tile_fu_5836/conv_weight_all_V_11_1_U/binary_conv3x3_tibTr_rom_U/q0_reg[36]/D"
+        }
+      },
+      "postroute_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postroute_250mhz": true,
+        "all_pass": true
+      }
+    },
+    "R2f_memopt": {
+      "row": "R2f_memopt",
+      "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL -DMEM_OPT",
+      "weights": "Ada-KD seed42",
+      "cosim_1_image": {
+        "cycles": null,
+        "status": "NOT AVAILABLE (cosim not re-run separately for MEM_OPT; N=100 C-sim bit-identical and csynth latency min/max 16063..167489 match R2f)",
+        "latency_us_at_4ns_nominal": null,
+        "note": "No RTL cosim run on R2f_memopt"
+      },
+      "csynth_pessimistic": {
+        "totals": {
+          "BRAM_18K": 250,
+          "DSP48E": 92,
+          "FF": 87934,
+          "LUT": 211676,
+          "URAM": 0
+        },
+        "pct_of_xczu3eg_exact": {
+          "BRAM_18K": 57.87,
+          "DSP48E": 25.56,
+          "FF": 62.31,
+          "LUT": 299.99
+        },
+        "clock_estimated_ns": 5.879,
+        "latency_cycles_min": 16063,
+        "latency_cycles_max": 167489
+      },
+      "postsynth_ooc_4ns_unplaced": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/utilization.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/timing.rpt",
+        "clb_luts": 57404,
+        "lut_as_logic": 56980,
+        "lut_as_memory": 424,
+        "lut_as_dist_ram": 17,
+        "lut_as_srl": 407,
+        "ff": 50070,
+        "bram_tile_36k_eq": 126.0,
+        "ramb36e2": 117,
+        "ramb18e2": 18,
+        "bram_18k_eq": 252,
+        "dsp": 108,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 81.35,
+          "FF": 35.48,
+          "BRAM_tile": 58.33,
+          "BRAM_18K_eq": 58.33,
+          "DSP": 30.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": 0.489,
+        "tns_ns_at_4ns": 0.0,
+        "achieved_period_ns": 3.511,
+        "achieved_fmax_mhz": 284.82,
+        "timing_met_at_4ns": true
+      },
+      "postsynth_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postsynth": true,
+        "all_pass": true
+      },
+      "postroute_ooc_4ns": {
+        "utilization_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/utilization_route.rpt",
+        "timing_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/timing_route.rpt",
+        "clb_luts": 56218,
+        "lut_as_logic": 55963,
+        "lut_as_memory": 255,
+        "lut_as_dist_ram": 9,
+        "lut_as_srl": 246,
+        "ff": 49966,
+        "bram_tile_36k_eq": 126.0,
+        "ramb36e2": 117,
+        "ramb18e2": 18,
+        "bram_18k_eq": 252,
+        "dsp": 108,
+        "uram": 0,
+        "pct_of_xczu3eg": {
+          "LUT": 79.67,
+          "FF": 35.41,
+          "BRAM_tile": 58.33,
+          "BRAM_18K_eq": 58.33,
+          "DSP": 30.0
+        },
+        "fits_resources_le_100pct": true,
+        "wns_ns_at_4ns": -0.397,
+        "tns_ns_at_4ns": -185.574,
+        "achieved_period_ns": 4.397,
+        "achieved_fmax_mhz": 227.43,
+        "timing_met_at_4ns": false,
+        "whs_ns": 0.038,
+        "ths_ns": 0.0,
+        "critical_path_summary": {
+          "data_path_delay_ns": 4.378,
+          "logic_ns": 1.265,
+          "route_ns": 3.113,
+          "logic_levels": 13,
+          "cells": "LUT4=1 LUT5=1 LUT6=6 MUXF7=3 MUXF8=2",
+          "source": "ap_CS_fsm_reg[152]/C",
+          "destination": "grp_binary_conv3x3_tile_fu_7199/msb_window_buffer_0_5_reg_14933_reg[23]/D"
+        }
+      },
+      "postroute_caps": {
+        "LUT_le_85pct": true,
+        "FF_le_60pct": true,
+        "DSP_le_50pct": true,
+        "BRAM_le_100pct": true,
+        "WNS_ge_0_postroute_250mhz": false,
+        "all_pass": false
+      }
+    }
+  }
+}
