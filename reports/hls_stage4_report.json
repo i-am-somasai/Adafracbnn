@@ -113,6 +113,7 @@
         "DSP": 126,
         "WNS_at_4ns": "NOT AVAILABLE (no create_clock in Apr-5 vivado_syn.tcl)"
       },
+      "timing_scope": "post-synthesis timing NOT AVAILABLE; post-route NOT AVAILABLE",
       "paper_table8_fpga21_post_impl": {
         "label": "MEASURED (FracBNN FPGA'21 Table 8 post-implementation)",
         "LUT": 51444,
@@ -156,7 +157,9 @@
       "BRAM_18K": 432,
       "DSP": 360
     },
-    "decision_rule": "4C rule: if post-synthesis R1 has every resource <=100%, skip 4D here and continue to 4E. Both R1 (BRAM 100.00%, LUT 70.29%) and R2 (BRAM 96.30%, LUT 72.91%) fit <=100% with positive WNS at 4.000 ns; 4D deferred to next prompt per instruction.",
+    "decision_rule": "4C rule: if post-synthesis R1 has every resource <=100%, skip 4D here and continue to 4E. Both R1 (BRAM 100.00%, LUT 70.29%) and R2 (BRAM 96.30%, LUT 72.91%) meet 4.000 ns at synthesis level (unplaced nets); post-route NOT AVAILABLE (deferred to Stage 5C2), and 4D deferred to 5C1.",
+    "bram_attribution_note": "R1 is at 216/216 BRAM tiles (100.00%) with Vivado auto mapping; binary_conv3x3_tile differs by 32 RAMB18 between R1 (196) and R2 (164) for an unknown Vivado auto-mapping reason, so the R1/R2 BRAM difference is not attributable to gating.",
+    "timing_attribution_note": "Both R1 and R2 critical-path nets are unplaced (pre-placement synthesis estimates). In R2, the worst synthesis path (3.679 ns = 1.155 ns logic + 2.524 ns unplaced route, 15 logic levels) runs from control FSM ap_CS_fsm_reg[93] through msb_fmap_2 read muxes to msb_window_buffer_0_1 inside binary_conv3x3_tile, NOT the gate comparator.",
     "rows": {
       "R1_baseline_no_gate": {
         "flags": "-O3 -DBASELINE_NO_GATE (includes H2.5 Conv1 unused LSB skip)",
@@ -216,6 +219,15 @@
           "achieved_fmax_mhz": 340.72,
           "fits_resources_le_100pct": true,
           "timing_met_at_4ns": true,
+          "timing_scope": "meets 4 ns at synthesis level (unplaced nets); post-route NOT AVAILABLE",
+          "critical_path": {
+            "source": "ap_CS_fsm_reg[127]/C",
+            "destination": "grp_binary_conv3x3_tile_fu_5847/ap_phi_reg_pp0_iter10_p_040_2_10_1_1_reg_4760_reg[10]/D",
+            "data_path_delay_ns": 2.927,
+            "logic_ns": 1.146,
+            "route_ns_unplaced": 1.781,
+            "logic_levels": 11
+          },
           "hier_level1": {
             "(FracNet_T)_self": {"LUT": 590, "FF": 927, "RAMB36": 0, "RAMB18": 0, "DSP": 0},
             "binary_conv3x3_tile": {"LUT": 32486, "FF": 22523, "RAMB36": 0, "RAMB18": 196, "DSP": 16},
@@ -296,6 +308,16 @@
           "achieved_fmax_mhz": 271.22,
           "fits_resources_le_100pct": true,
           "timing_met_at_4ns": true,
+          "timing_scope": "meets 4 ns at synthesis level (unplaced nets); post-route NOT AVAILABLE",
+          "critical_path": {
+            "source": "ap_CS_fsm_reg[93]/C",
+            "destination": "grp_binary_conv3x3_tile_fu_7210/msb_window_buffer_0_1_fu_496_reg[0]/D",
+            "data_path_delay_ns": 3.679,
+            "logic_ns": 1.155,
+            "route_ns_unplaced": 2.524,
+            "logic_levels": 15,
+            "note": "Control-FSM -> msb_fmap read mux tree -> msb_window_buffer register inside binary_conv3x3_tile (not the gate comparator); nets unplaced."
+          },
           "hier_level1": {
             "(FracNet_T)_self_incl_gate_mask": {"LUT": 1003, "FF": 1851, "RAMB36": 8, "RAMB18": 0, "DSP": 0},
             "fcmp_16x_total": {"LUT": 752, "FF": 512, "LUT_each": 47, "FF_each": 32},
@@ -355,7 +377,7 @@
       "delta_pct_vs_estimated": 6.57
     },
     "R2_ada_static_gates_h23_h25": {
-      "label": "MEASURED (xsim RTL simulation + cosim.pc.exe on R2 HLS-generated RTL, 1 image idx=0)",
+      "label": "MEASURED (manual xelab --O0 + xsim + cosim.pc.exe flow on unmodified R2 RTL; stock xelab segfaulted on FracNet_T_ap_fcmp_0_no_dsp_32.vhd)",
       "lat_rb_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/verilog/FracNet_T.result.lat.rb",
       "rtl_tvout_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/tv/rtldatafile/rtl.FracNet_T.autotvout_RESULT.dat",
       "stock_cosim_note": "Stock xelab (default --O2) crashed with SIGSEGV in Pass Through NonSizing Optimizer when elaborating mixed Verilog + FracNet_T_ap_fcmp_0_no_dsp_32.vhd (floating_point_v7_1_9). Re-running xelab --O0 with LD_LIBRARY_PATH prepending Xilinx lnx64/tools/gdb_v7_2 (for libncurses.so.5) on unmodified R2 RTL completed xsim and cosim.pc.exe cleanly.",
@@ -374,7 +396,7 @@
       "cycles_saved": 2240,
       "pct_of_r1_cycles": 2.38,
       "estimated_h23_saving": 1344,
-      "note": "Measured R1->R2 cycle reduction (2,240 cycles, 2.38%) exceeds the 1,344-cycle binary_conv3x3_tile-only estimate by 896 cycles because STATIC_GATES also removes the 16 DSP threshold checks inside binary_conv3x3_tile (Loop 1 pipeline depth 14->11, -2 cycles/call across 73 active calls = -146 cycles), -1 cycle in bn1, and reduces per-tile wrapper/FSM overhead on Stage-2/3 calls."
+      "note": "Measured R1->R2 cycle reduction (2,240 cycles, 2.38%) exceeds the 1,344-cycle H2.3 tile-skip estimate (14 * 96) by 896 cycles: 146 cycles (73 * 2) come from shallower Loop 1 pipeline depth in binary_conv3x3_tile + 1 cycle in bn1, while the remaining ~749 cycles are unexplained in Stage 4 and deferred to Stage 5A.2 cycle profiling."
     }
   }
 }
