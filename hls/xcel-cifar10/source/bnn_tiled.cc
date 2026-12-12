@@ -161,6 +161,17 @@ void FracNet_T(
 	//////////// GET IMAGE /////////////////////////
 	////////////////////////////////////////////////
 
+#ifdef OPT_GETIMG
+	const uint64* img_flat = &image[0][0][0];
+	LOOP_GetImg:
+	for (int idx = 0; idx < 3072; idx++) {
+#pragma HLS PIPELINE II=1
+		int c = idx >> 10;
+		int row = (idx >> 5) & 31;
+		int col = idx & 31;
+		msb_fmap[c][row][col] = img_flat[idx];
+	}
+#else
 	LOOP_GetImg:
 	for (int c = 0; c < 3; c ++) {
 		for (int row = 0; row < 32; row ++) {
@@ -170,6 +181,7 @@ void FracNet_T(
 			}
 		}
 	}
+#endif
 
 	////////////////////////////////////////////////
 	//////////// CONV 1 Binary /////////////////////
