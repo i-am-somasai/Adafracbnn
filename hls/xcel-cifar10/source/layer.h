@@ -201,6 +201,36 @@ void avgpool_concat(
 	FIX_FM_acc out_tmp[BN_CHANNEL_PARALLELISM][WIDTH/2][WIDTH/2];
 #pragma HLS ARRAY_PARTITION variable=out_tmp complete dim=1
 
+#ifdef OPT_AVGPOOL
+	LOOP_avgpool:
+	for (int tile=0; tile < in_channel_blocks; tile ++) {
+		for (int i = 0; i < H_fmap; i ++){
+			for (int j = 0; j < H_fmap; j ++){
+				for (int ii = 0; ii < 2; ii ++){
+#pragma HLS PIPELINE II=1
+					for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt ++){
+						FIX_FM_acc p0 = outputs[tile][channel_pt][i*2 + ii][j*2];
+						FIX_FM_acc p1 = outputs[tile][channel_pt][i*2 + ii][j*2 + 1];
+						FIX_FM_acc sum = (ii == 0) ? (FIX_FM_acc)(p0 + p1) : (FIX_FM_acc)((out_feature[channel_pt] + p0) + p1);
+						out_feature[channel_pt] = sum;
+						if (ii == 1) {
+							out_tmp[channel_pt][i][j] = sum / (FIX_FM_acc)4.0;
+						}
+					}
+				}
+			}
+		}
+		for (int i = 0; i < H_fmap; i ++){
+			for (int j = 0; j < H_fmap; j ++){
+#pragma HLS PIPELINE
+				for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt ++){
+					outputs[tile][channel_pt][i][j] = out_tmp[channel_pt][i][j];
+					outputs[tile+in_channel_blocks][channel_pt][i][j] = out_tmp[channel_pt][i][j];
+				}
+			}
+		}
+	}
+#else
 	LOOP_init:
 	for (int i = 0; i < WIDTH/2; i ++){
 		for (int j = 0; j < WIDTH/2; j ++){
@@ -241,6 +271,7 @@ void avgpool_concat(
 			}
 		}
 	}
+#endif
 
 }
 
