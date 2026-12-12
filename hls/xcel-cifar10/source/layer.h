@@ -7,6 +7,43 @@
 #include "weights_fracnet_64.h"
 #include "conv_weights.h"
 #include <iostream>
+#if defined(OPT_SHADOW_CHECK) && !defined(__SYNTHESIS__)
+#undef NDEBUG
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+struct OptShadowStats {
+	long long qpack_calls;
+	long long qpack_words_checked;
+	long long qpack_unused_ch_diffs;
+	long long avgpool_calls;
+	long long avgpool_elems_checked;
+};
+
+inline OptShadowStats& opt_shadow_stats() {
+	static OptShadowStats stats = {0, 0, 0, 0, 0};
+	return stats;
+}
+
+inline void opt_shadow_print_summary() {
+	const OptShadowStats& s = opt_shadow_stats();
+	std::printf(
+		"SHADOW_CHECK_SUMMARY qpack_calls=%lld qpack_words=%lld qpack_unused_ch_diffs=%lld avgpool_calls=%lld avgpool_elems=%lld\n",
+		s.qpack_calls, s.qpack_words_checked, s.qpack_unused_ch_diffs,
+		s.avgpool_calls, s.avgpool_elems_checked);
+	std::fflush(stdout);
+}
+
+inline void opt_shadow_register_summary() {
+	static bool registered = false;
+	if (!registered) {
+		registered = true;
+		std::atexit(opt_shadow_print_summary);
+	}
+}
+#endif
 
 //---------------------
 //   util functions
@@ -32,6 +69,17 @@ void quant_and_pack(
 )
 {
 #ifdef OPT_QPACK
+#if defined(OPT_SHADOW_CHECK) && !defined(__SYNTHESIS__)
+	opt_shadow_register_summary();
+	static uint64 shadow_msb_buffer[CHANNEL_IN][WIDTH][WIDTH];
+	for (int p = 0; p < CHANNEL_IN; p++) {
+		for (int r = 0; r < WIDTH; r++) {
+			for (int c = 0; c < WIDTH; c++) {
+				shadow_msb_buffer[p][r][c] = msb_buffer[p][r][c];
+			}
+		}
+	}
+#endif
 #pragma HLS ARRAY_PARTITION variable=prior_outputs complete dim=1
 #pragma HLS ARRAY_PARTITION variable=prior_outputs complete dim=2
 #pragma HLS ARRAY_PARTITION variable=msb_buffer complete dim=1
@@ -58,6 +106,44 @@ void quant_and_pack(
 			msb_buffer[1][row][col] = lsb_word;
 		}
 	}
+#if defined(OPT_SHADOW_CHECK) && !defined(__SYNTHESIS__)
+	{
+		uint2 orig_val = 0;
+		for (int ch_t = 0; ch_t < CHANNEL_OUT/CHANNEL_OUT_T; ch_t++) {
+			for (int row = 0; row < H_fmap; row++) {
+				for (int col = 0; col < H_fmap; col++) {
+					int channel_start = ch_t * CHANNEL_OUT_T;
+					for (int ch_offset = 0; ch_offset < CHANNEL_OUT_T; ch_offset++) {
+						FIX_FM_acc raw_input = prior_outputs[ch_t][ch_offset][row][col];
+						int ch = channel_start + ch_offset;
+						if (ch < in_channels) {
+							orig_val = to2bit(raw_input);
+						} else {
+							orig_val = 0;
+						}
+						shadow_msb_buffer[0][row][col][63 - ch] = orig_val[1];
+						shadow_msb_buffer[1][row][col][63 - ch] = orig_val[0];
+					}
+				}
+			}
+		}
+		// Bits 63..64-in_channels hold ch < in_channels; bits 63-in_channels..0 hold ch >= in_channels.
+		uint64 unused_mask = (in_channels < 64) ? ((1ULL << (64 - in_channels)) - 1ULL) : 0ULL;
+		OptShadowStats& stats = opt_shadow_stats();
+		stats.qpack_calls++;
+		for (int row = 0; row < H_fmap; row++) {
+			for (int col = 0; col < H_fmap; col++) {
+				uint64 diff0 = msb_buffer[0][row][col] ^ shadow_msb_buffer[0][row][col];
+				uint64 diff1 = msb_buffer[1][row][col] ^ shadow_msb_buffer[1][row][col];
+				if ((diff0 & unused_mask) != 0ULL) stats.qpack_unused_ch_diffs++;
+				if ((diff1 & unused_mask) != 0ULL) stats.qpack_unused_ch_diffs++;
+				assert(msb_buffer[0][row][col] == shadow_msb_buffer[0][row][col]);
+				assert(msb_buffer[1][row][col] == shadow_msb_buffer[1][row][col]);
+				stats.qpack_words_checked += 2;
+			}
+		}
+	}
+#endif
 #else
 	uint2 val = 0;
 	LOOP_Quant_Pack:
@@ -202,6 +288,19 @@ void avgpool_concat(
 #pragma HLS ARRAY_PARTITION variable=out_tmp complete dim=1
 
 #ifdef OPT_AVGPOOL
+#if defined(OPT_SHADOW_CHECK) && !defined(__SYNTHESIS__)
+	opt_shadow_register_summary();
+	static FIX_FM_acc shadow_avg_outputs[CHANNEL_OUT/CHANNEL_OUT_T][CHANNEL_OUT_T][WIDTH][WIDTH];
+	for (int t = 0; t < CHANNEL_OUT/CHANNEL_OUT_T; t++) {
+		for (int c = 0; c < CHANNEL_OUT_T; c++) {
+			for (int r = 0; r < WIDTH; r++) {
+				for (int col = 0; col < WIDTH; col++) {
+					shadow_avg_outputs[t][c][r][col] = outputs[t][c][r][col];
+				}
+			}
+		}
+	}
+#endif
 	LOOP_avgpool:
 	for (int tile=0; tile < in_channel_blocks; tile ++) {
 		for (int i = 0; i < H_fmap; i ++){
@@ -230,6 +329,63 @@ void avgpool_concat(
 			}
 		}
 	}
+#if defined(OPT_SHADOW_CHECK) && !defined(__SYNTHESIS__)
+	{
+		static FIX_FM_acc shadow_out_feature[BN_CHANNEL_PARALLELISM];
+		static FIX_FM_acc shadow_out_tmp[BN_CHANNEL_PARALLELISM][WIDTH/2][WIDTH/2];
+		for (int i = 0; i < WIDTH/2; i++) {
+			for (int j = 0; j < WIDTH/2; j++) {
+				for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt++) {
+					shadow_out_tmp[channel_pt][i][j] = 0;
+				}
+			}
+		}
+		for (int tile = 0; tile < in_channel_blocks; tile++) {
+			for (int i = 0; i < H_fmap; i++) {
+				for (int j = 0; j < H_fmap; j++) {
+					for (int ii = 0; ii < 2; ii++) {
+						for (int jj = 0; jj < 2; jj++) {
+							for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt++) {
+								if (ii + jj == 0) {
+									shadow_out_feature[channel_pt] = shadow_avg_outputs[tile][channel_pt][i*2 + ii][j*2 + jj];
+								} else {
+									shadow_out_feature[channel_pt] += shadow_avg_outputs[tile][channel_pt][i*2 + ii][j*2 + jj];
+								}
+							}
+							for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt++) {
+								shadow_out_tmp[channel_pt][i][j] = shadow_out_feature[channel_pt] / (FIX_FM_acc)4.0;
+							}
+						}
+					}
+				}
+			}
+			for (int i = 0; i < H_fmap; i++) {
+				for (int j = 0; j < H_fmap; j++) {
+					for (int channel_pt = 0; channel_pt < BN_CHANNEL_PARALLELISM; channel_pt++) {
+						shadow_avg_outputs[tile][channel_pt][i][j] = shadow_out_tmp[channel_pt][i][j];
+						shadow_avg_outputs[tile+in_channel_blocks][channel_pt][i][j] = shadow_out_tmp[channel_pt][i][j];
+					}
+				}
+			}
+		}
+		OptShadowStats& stats = opt_shadow_stats();
+		stats.avgpool_calls++;
+		for (int t = 0; t < 2 * in_channel_blocks; t++) {
+			for (int c = 0; c < BN_CHANNEL_PARALLELISM; c++) {
+				for (int i = 0; i < H_fmap; i++) {
+					for (int j = 0; j < H_fmap; j++) {
+#ifdef SW_TEST
+						assert(std::memcmp(&outputs[t][c][i][j], &shadow_avg_outputs[t][c][i][j], sizeof(FIX_FM_acc)) == 0);
+#else
+						assert(outputs[t][c][i][j].range(15, 0) == shadow_avg_outputs[t][c][i][j].range(15, 0));
+#endif
+						stats.avgpool_elems_checked++;
+					}
+				}
+			}
+		}
+	}
+#endif
 #else
 	LOOP_init:
 	for (int i = 0; i < WIDTH/2; i ++){
