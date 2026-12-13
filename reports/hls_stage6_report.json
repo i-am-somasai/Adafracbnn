@@ -6,20 +6,24 @@
       "acc_pct": 86.51,
       "correct_of_10000": 8651,
       "pt_b1_pct": 87.14,
+      "b_hls_ok_pt_bad": 320,
+      "c_pt_ok_hls_bad": 383,
       "drop_pt": 0.63,
       "ci95": [
-        -0.07,
-        1.33
+        0.11,
+        1.15
       ]
     },
     "published_fracbnn_baseline": {
       "acc_pct": 88.11,
       "correct_of_10000": 8811,
       "pt_b1_pct": 89.1,
+      "b_hls_ok_pt_bad": 261,
+      "c_pt_ok_hls_bad": 360,
       "drop_pt": 0.99,
       "ci95": [
-        0.35,
-        1.63
+        0.5,
+        1.48
       ]
     }
   },
