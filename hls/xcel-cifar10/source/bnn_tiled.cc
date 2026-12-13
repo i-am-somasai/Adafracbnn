@@ -125,6 +125,9 @@ void FracNet_T(
 
     uint64 msb_fmap[3][WIDTH][WIDTH];
 #pragma HLS ARRAY_PARTITION variable=msb_fmap complete dim=1
+#ifdef OPT_MSB_REG
+#pragma HLS RESOURCE variable=msb_fmap core=RAM_2P_BRAM latency=2
+#endif
 #pragma HLS ARRAY_PARTITION variable=lsb_fmap complete dim=1
 
     FIX_FM_acc out_buf_0[CHANNEL_OUT/CHANNEL_OUT_T][CHANNEL_OUT_T][WIDTH][WIDTH];
