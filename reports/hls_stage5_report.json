@@ -167,31 +167,52 @@
     "dataflow_pingpong_estimate_only": "NOT IMPLEMENTED: duplicating msb_fmap or out_buf_0 for stage overlap requires +12 to +64 BRAM_36K, exceeding xczu3eg's 216-tile BRAM cap."
   },
   "stage5b_macros": {
+    "attribution_note": "Per-macro savings below are ESTIMATED (derived from standalone function-level csynth). Their sum is 32,293 cycles vs 32,864 MEASURED full-design saving (R1 94,156 -> R1f 61,292), leaving a 571-cycle residual from top-level FSM and call-interface overhead.",
     "OPT_QPACK": {
       "commit": "85b50dc",
-      "estimated_saving": 27072,
+      "estimated_saving_cycles": 27072,
+      "saving_label": "ESTIMATED (from function-level csynth: 7*3072 + 6*768 + 5*192)",
       "func_csynth_ii": 1,
       "func_csynth_lut": 10772,
       "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub)"
     },
     "OPT_GETIMG": {
       "commit": "fdd44b2",
-      "estimated_saving": 3941,
+      "estimated_saving_cycles": 3941,
+      "saving_label": "ESTIMATED (from function-level csynth; ideal AXI in cosim)",
       "func_csynth_cycles": "3073 (vs 7014)",
       "func_csynth_lut": 1045,
       "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub + solo N=100)"
     },
     "OPT_AVGPOOL": {
       "commit": "7164bf8",
-      "estimated_saving": 1280,
+      "estimated_saving_cycles": 1280,
+      "saving_label": "ESTIMATED (from function-level csynth)",
       "func_csynth_ii": 1,
       "func_csynth_lut": 11415,
       "csim_n100_clean_poison_n1000": "PASS byte-identical (Ada & Pub + solo N=100 + default no-OPT N=100)"
     },
+    "macro_sum_estimated_cycles": 32293,
+    "full_design_measured_saving_r1_to_r1f_cycles": 32864,
+    "unattributed_residual_cycles": 571,
     "MEM_OPT": {
       "commit": "f558f30",
       "core": "ROM_1P_LUTRAM",
-      "csim_n100": "PASS byte-identical (Ada & Pub)"
+      "csim_n100": "PASS byte-identical (Ada & Pub)",
+      "postsynth_cost_vs_saving_measured": {
+        "baseline_r1f_memopt_vs_r1f": {
+          "lut_delta": 6121,
+          "ff_delta": 12570,
+          "bram_tiles_saved": 98,
+          "summary": "+6,121 LUT / +12,570 FF for -98 BRAM tiles (216 -> 118)"
+        },
+        "ada_r2f_memopt_vs_r2f": {
+          "lut_delta": 4406,
+          "ff_delta": 10507,
+          "bram_tiles_saved": 82,
+          "summary": "+4,406 LUT / +10,507 FF for -82 BRAM tiles (208 -> 126)"
+        }
+      }
     }
   },
   "rows": {
@@ -634,9 +655,9 @@
       "weights": "Published FracBNN",
       "cosim_1_image": {
         "cycles": null,
-        "status": "NOT AVAILABLE (cosim not re-run separately for MEM_OPT; N=100 C-sim bit-identical and csynth latency min/max 19556..167562 match R1f)",
+        "status": "NOT AVAILABLE in Stage 5 (subsequently MEASURED in Stage 6B at 61,292 cycles, 0-cycle delta vs R1f, byte-identical 28433d78...)",
         "latency_us_at_4ns_nominal": null,
-        "note": "No RTL cosim run on R1f_memopt"
+        "note": "Verified in Stage 6B (see reports/hls_stage6_report.json)"
       },
       "csynth_pessimistic": {
         "totals": {
@@ -748,9 +769,9 @@
       "weights": "Ada-KD seed42",
       "cosim_1_image": {
         "cycles": null,
-        "status": "NOT AVAILABLE (cosim not re-run separately for MEM_OPT; N=100 C-sim bit-identical and csynth latency min/max 16063..167489 match R2f)",
+        "status": "NOT AVAILABLE in Stage 5 (subsequently MEASURED in Stage 6B at 59,060 cycles via manual xelab --O0, 0-cycle delta vs R2f, byte-identical 232f4ebc...)",
         "latency_us_at_4ns_nominal": null,
-        "note": "No RTL cosim run on R2f_memopt"
+        "note": "Verified in Stage 6B (see reports/hls_stage6_report.json)"
       },
       "csynth_pessimistic": {
         "totals": {

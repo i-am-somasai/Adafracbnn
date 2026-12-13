@@ -358,8 +358,9 @@
       "label": "ESTIMATED",
       "original_baseline_cycles": 91663,
       "r1_with_h25_cycles": 88351,
-      "r2_with_h23_h25_cycles": 87007,
-      "h23_tile_skip_saving_cycles": 1344
+      "r2_with_h23_h25_cycles": 86175,
+      "h23_tile_skip_saving_cycles": 2176,
+      "stage6e_correction_note": "True H2.3 skipped-tile saving is 2,176 cycles (4*304 + 10*96, as 4 skipped tiles are in layer3.0.conv1 with H_fmap_in=16); supersedes initial uniform-96 estimate of 1,344 (which gave 87,007)."
     },
     "R1_baseline_no_gate": {
       "label": "MEASURED (Vivado HLS 2019.2 cosim_design xsim, 1 image idx=0)",
@@ -395,8 +396,8 @@
     "measured_r1_minus_r2_saving": {
       "cycles_saved": 2240,
       "pct_of_r1_cycles": 2.38,
-      "estimated_h23_saving": 1344,
-      "note": "Measured R1->R2 cycle reduction (2,240 cycles, 2.38%) exceeds the 1,344-cycle H2.3 tile-skip estimate (14 * 96) by 896 cycles: 146 cycles (73 * 2) come from shallower Loop 1 pipeline depth in binary_conv3x3_tile + 1 cycle in bn1, while the remaining ~749 cycles are unexplained in Stage 4 and deferred to Stage 5A.2 cycle profiling."
+      "estimated_h23_saving": 2176,
+      "note": "Stage 6E correction: true H2.3 skipped-tile saving is 2,176 cycles (4*304 + 10*96); Stage 4 initially compared against 1,344 (14*96) leaving +896 unexplained until Stage 5A.2 reconciled 2,176 skipped tiles + 146 tile-depth (73*2) + 1 bn1 - 83 FSM = 2,240 cycles."
     }
   }
 }

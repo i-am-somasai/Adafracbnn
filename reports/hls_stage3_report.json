@@ -1504,10 +1504,11 @@
     "cycle_model_estimated": {
       "label": "ESTIMATED",
       "baseline_cycles": 91663,
-      "h23_tile_skip_saving_cycles": 1344,
+      "h23_tile_skip_saving_cycles": 2176,
+      "h23_tile_skip_formula": "4*304 + 10*96 = 2,176 cycles (4 skipped tiles in layer3.0.conv1 with H_fmap_in=16 at 304 cyc/tile + 10 tiles at 96 cyc/tile; supersedes initial uniform-96 estimate of 1,344)",
       "h25_conv1_lsb_skip_saving_cycles": 3312,
-      "combined_ada_saving_cycles": 4656,
-      "combined_ada_cycles": 87007
+      "combined_ada_saving_cycles": 5488,
+      "combined_ada_cycles": 86175
     },
     "rows": {
       "apr5_reference_whole_btp": {
