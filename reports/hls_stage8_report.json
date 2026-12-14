@@ -1,0 +1,43 @@
+{
+  "stage": "Stage 8 (8A: headline & own-clock corrections; 8B: HLS 3.0 ns target experiment — Early Stop after Step 1)",
+  "device": "xczu3eg-sbva484-1-e",
+  "stage8a_headline_and_attribution_fixes": {
+    "commit": "392af0b",
+    "summary": "Relabeled failing Ada rows (R2f, R2f_reg) in reports/hls_stage7_report.json as HYPOTHETICAL at 4.000 ns; added own-best-clock table showing Ada (238.72 us @ 4.042 ns to 244.09 us @ 4.133 ns) is ~5-8% (+5.27% to +7.63%) slower in wall-clock than baseline R1f (226.78 us @ 3.700 ns, passing upper bound); added 5-run Ada P&R noise band (-0.042 to -0.433 ns); attributed -18 DSP to STATIC_GATES replacing pgconv.h:126 PG multiply/compare; marked Stage 6D A1 (+73/+87 cycles) superseded by MEASURED +0 of OPT_MSB_REG."
+  },
+  "stage8b_hls_3ns_target_experiment": {
+    "hypothesis": "Setting create_clock -period 3.0 (12.5% uncertainty) in a scratch syn_csynth.tcl might make Vivado HLS split the combinational U4 -> U3 33:1 mux chain inside binary_conv3x3_tile without editing pgconv.h.",
+    "config": {
+      "scratch_dir": "/home/somasai/hls_scratch/R2f_hls3ns",
+      "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+      "weights": "Ada-KD seed42",
+      "hls_clock_target_ns": 3.0,
+      "hls_clock_uncertainty": "12.5% (0.38 ns)",
+      "mem_opt": false,
+      "opt_msb_reg": false
+    },
+    "step1_csynth_measured": {
+      "duration_s": 4134,
+      "live_log": "/home/somasai/hls_scratch/logs/R2f_hls3ns_csynth.log",
+      "top_estimated_clock_ns": 5.004,
+      "top_estimated_clock_baseline_r2f_4ns_ns": 5.879,
+      "tile_estimated_clock_ns": 4.346,
+      "full_design_latency_cycles_min": 16561,
+      "full_design_latency_cycles_max": 168065,
+      "full_design_latency_baseline_r2f_4ns": "16,063..167,489",
+      "tile_loop1_depth": 14,
+      "tile_loop1_depth_baseline_r2f_4ns": 11,
+      "tile_latency_cycles_min_max": "97..1105 (baseline R2f: 94..1102)",
+      "ap_sig_allocacmp_count": 276,
+      "ap_sig_allocacmp_count_baseline_r2f_4ns": 276,
+      "u4_u3_chain_status": "STILL COMBINATIONAL IN ONE CYCLE (UNCHANGED)",
+      "rtl_evidence": {
+        "file": "/home/somasai/hls_scratch/R2f_hls3ns/bnn.prj/solution1/syn/verilog/binary_conv3x3_tile.v",
+        "stage_allocation": "verbose.rpt: operation 770 msb_window_buffer_0_5 (U3) in ST_5, operation 983 msb_line_buffer_0_0 (U4) in ST_6; Loop 1 depth expanded from 11 to 14 downstream (compute_engine_64 / adder reduction), while line-buffer bypasses remain combinational.",
+        "combinational_chain_lines": "Line 15148 (ap_sig_allocacmp_msb_line_buffer_1_3_33 = msb_inputs_V_q0) -> Lines 8248-8284 (FracNet_T_mux_336cvx_U4, dout msb_line_buffer_0_0_fu_7536_p35) -> Line 14884 (ap_sig_allocacmp_msb_line_buffer_0_3_33 = msb_line_buffer_0_0_fu_7536_p35) -> Lines 8172-8208 (FracNet_T_mux_336cvx_U3, dout msb_window_buffer_0_5_fu_6632_p35) -> Line 13621 (msb_window_buffer_0_1_fu_496 <= msb_window_buffer_0_5_fu_6632_p35)."
+      }
+    },
+    "early_stop_triggered": true,
+    "steps_2_and_3_status": "NOT RUN (early-stop condition triggered after Step 1 because the combinational U4 -> U3 chain remained unchanged; Vivado synth/cosim/P&R omitted per Stage 8B specification)"
+  }
+}
