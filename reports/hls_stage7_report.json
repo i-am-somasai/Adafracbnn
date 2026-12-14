@@ -420,11 +420,12 @@
         "weights": "Ada-KD seed42",
         "cycles_measured": 59060,
         "wns_4ns_post_route_ns": -0.042,
+        "pnr_noise_band_5runs_ns": "-0.042 (default), -0.138 (7B Flow 2), -0.211 (7B Flow 1), -0.241 (7D R2f_reg), -0.433 (7C 3.700ns sweep); single-run P&R noise ~ +/-0.1 to 0.2 ns",
         "meets_250mhz": false,
-        "latency_at_nominal_250mhz_us": 236.24,
-        "speedup_vs_r1k_at_4ns": 1.65,
-        "estimated_throughput_img_s_at_4ns": 4233.0,
-        "note_failing_row_estimated_4ns_fmax": "ESTIMATED failing Fmax = 247.40 MHz (4.042 ns; latency at 4.042 ns = 238.72 us, ESTIMATED 4189.0 img/s, speedup 1.633x vs R1k @ 4.0 ns)",
+        "latency_at_nominal_250mhz_us": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us if timing closed)",
+        "speedup_vs_r1k_at_4ns": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns",
+        "estimated_throughput_img_s_at_4ns": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns",
+        "measured_or_estimated_achievable_clock": "4.042 ns MEASURED (default flow, -0.042 ns -> 238.72 us, ESTIMATED 4,189.0 img/s); 4.133 ns ESTIMATED (3.700 ns sweep -> 244.09 us, ESTIMATED 4,096.8 img/s)",
         "resources_post_route": {
           "lut": 51742,
           "lut_pct": 73.33,
@@ -467,11 +468,12 @@
         "weights": "Ada-KD seed42",
         "cycles_measured": 59060,
         "wns_4ns_post_route_ns": -0.241,
+        "pnr_noise_band_5runs_ns": "-0.042 to -0.433 across R2f family (single-run P&R noise ~ +/-0.1 to 0.2 ns)",
         "meets_250mhz": false,
-        "latency_at_nominal_250mhz_us": 236.24,
-        "speedup_vs_r1k_at_4ns": 1.65,
-        "estimated_throughput_img_s_at_4ns": 4233.0,
-        "note_failing_row_estimated_4ns_fmax": "ESTIMATED failing Fmax = 235.79 MHz (4.241 ns; latency at 4.241 ns = 250.47 us)",
+        "latency_at_nominal_250mhz_us": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us if timing closed)",
+        "speedup_vs_r1k_at_4ns": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns",
+        "estimated_throughput_img_s_at_4ns": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns",
+        "measured_or_estimated_achievable_clock": "4.241 ns MEASURED (default flow, -0.241 ns -> 250.47 us)",
         "resources_post_route": {
           "lut": 52303,
           "lut_pct": 74.13,
@@ -486,12 +488,56 @@
         "accuracy_csim_10k_pct": 86.51
       }
     ],
+    "own_best_clock_table": {
+      "note": "OOC single P&R runs, tool-limited; for R1k/R1f, 3.700 ns is a MEASURED passing upper bound on the minimum period, NOT true Fmax; Ada R2f single-run P&R noise band is -0.042 to -0.433 ns (~ +/-0.1 to 0.2 ns).",
+      "rows": [
+        {
+          "row": "R1k (official-equivalent)",
+          "cycles_measured": 97468,
+          "clock_period_ns": 3.7,
+          "clock_status": "MEASURED pass (upper bound on minimum period, not Fmax)",
+          "wall_clock_us": 360.63,
+          "estimated_img_s": 2772.9
+        },
+        {
+          "row": "R1f (Baseline + 3 OPTs)",
+          "cycles_measured": 61292,
+          "clock_period_ns": 3.7,
+          "clock_status": "MEASURED pass (upper bound on minimum period, not Fmax)",
+          "wall_clock_us": 226.78,
+          "estimated_img_s": 4409.6
+        },
+        {
+          "row": "R2f (Ada, default flow)",
+          "cycles_measured": 59060,
+          "clock_period_ns": 4.042,
+          "clock_status": "MEASURED (4.000 - (-0.042), fails 4.000 ns)",
+          "wall_clock_us": 238.72,
+          "estimated_img_s": 4189.0,
+          "delta_vs_r1f_at_3p7ns_pct": 5.27,
+          "delta_vs_r1f_at_4p0ns_pct": -2.63
+        },
+        {
+          "row": "R2f (Ada, 3.700 ns sweep est.)",
+          "cycles_measured": 59060,
+          "clock_period_ns": 4.133,
+          "clock_status": "ESTIMATED (3.700 - (-0.433), tool-limited)",
+          "wall_clock_us": 244.09,
+          "estimated_img_s": 4096.8,
+          "delta_vs_r1f_at_3p7ns_pct": 7.63,
+          "delta_vs_r1f_at_4p0ns_pct": -0.44
+        }
+      ],
+      "wall_clock_comparison_summary": "When each runs at its own best tool-achievable clock (OOC, single runs, tool-limited), Ada (238.72 us @ 4.042 ns to 244.09 us @ 4.133 ns) is ~5-8% (+5.27% to +7.63%) slower in wall-clock than baseline R1f (226.78 us @ 3.700 ns). Even against R1f at 4.000 ns (245.17 us), Ada's -3.64% cycle reduction shrinks to -2.63% (238.72 us @ 4.042 ns) or -0.44% (244.09 us @ 4.133 ns) due to worse period."
+    },
+    "superseded_stage6d_a1_estimate": "SUPERSEDED: Stage 6D A1 estimated +73 cycles (+1/tile) on R2 and +87 on R1 for registering msb_fmap reads; Stage 7D MEASURED +0 cycles for OPT_MSB_REG on both R2f_reg (59,060) and R1f_reg (61,292) because HLS absorbed the extra read cycle inside the existing Loop 1 pipeline depth.",
     "mem_opt_separate_summary": "optional, worsens timing, +4.4k to +6.1k LUT, +10.5k to +12.6k FF, -82 to -98 BRAM tiles (post-synth: +6,121 LUT / +12,570 FF / -98 BRAM baseline; +4,406 LUT / +10,507 FF / -82 BRAM Ada). Post-route @ 4.000 ns (Stage 6C): R1f_memopt (61,292 cyc, 56,073 LUT, 50,800 FF, 118/216 BRAM, 126 DSP, WNS +0.038 ns default/Explore -> meets 250 MHz); R2f_memopt (59,060 cyc, 56,218 LUT, 49,966 FF, 126/216 BRAM, 108 DSP, WNS -0.397 ns default / -0.203 ns Explore -> fails 250 MHz).",
     "caveats": [
       "Post-route numbers are out-of-context (OOC, no AXI interconnect or Zynq PS shell).",
       "Throughput in images/s is ESTIMATED = 1 / (cycles * period) from single-image latency, not board-measured.",
-      "Cycle counts are MEASURED from RTL cosim of one image (idx=0); OPT_GETIMG assumes ideal zero-stall AXI burst latency in cosim."
+      "Cycle counts are MEASURED from RTL cosim of one image (idx=0); OPT_GETIMG assumes ideal zero-stall AXI burst latency in cosim.",
+      "Single-run Vivado P&R noise on Ada R2f is ~ +/-0.1 to 0.2 ns across five measured runs (-0.042, -0.138, -0.211, -0.241, -0.433 ns)."
     ],
-    "attribution_summary": "Using only MEASURED numbers: (a) Shared-datapath optimizations reduce cycle count by 36,176 cycles (R1k 97,468 -> R1f 61,292, -37.12% / 1.590x), decomposed as 3,312 cycles from H2.5 (97,468 -> R1 94,156) plus 32,864 cycles from OPT_QPACK + OPT_GETIMG + OPT_AVGPOOL (94,156 -> 61,292), at a post-route cost of +1,262 LUT and +1,283 FF while still meeting 250 MHz and 3.700 ns; (b) Channel gating (STATIC_GATES + H2.3 tile skipping, R1f -> R2f) saves a further 2,232 cycles on the optimized datapath (61,292 -> 59,060, -3.64%; raising total speedup vs R1k to 1.650x at nominal 4.000 ns) and saves 18 DSPs (126 -> 108, -14.3%; 16 removed in binary_conv3x3_tile), at a post-route cost of +1,731 LUT and +1,320 FF, and misses 250 MHz (-0.042 ns default, -0.138 ns Explore Flow 2) due to HLS's 11-stage schedule chaining dual 33:1 muxes in binary_conv3x3_tile (while the 208 vs 216 BRAM difference is Vivado auto-mapping rather than gating); (c) MEM_OPT (ROM_1P_LUTRAM on conv_weight_all) trades 82 to 98 BRAM tiles (118/216 baseline, 126/216 Ada) for +4,406 to +6,121 LUT and +10,507 to +12,570 FF post-synth with zero cycle impact, while reducing timing slack (R1f_memopt +0.038 ns vs +0.064 ns; R2f_memopt -0.397 ns vs -0.042 ns)."
+    "attribution_summary": "Using only MEASURED numbers: (a) Shared-datapath optimizations reduce cycle count by 36,176 cycles at the same 4.000 ns clock (R1k 97,468 -> R1f 61,292, -37.12% / 1.590x), decomposed as 3,312 cycles from H2.5 (97,468 -> R1 94,156) plus 32,864 cycles from OPT_QPACK + OPT_GETIMG + OPT_AVGPOOL (94,156 -> 61,292), at a post-route cost of +1,262 LUT and +1,283 FF while still meeting 250 MHz and 3.700 ns; (b) Under STATIC_GATES + H2.3 tile skipping (R1f -> R2f), tile skipping saves 2,232 cycles on the optimized datapath (61,292 -> 59,060, -3.64% cycles), while the -18 DSP reduction (126 -> 108; 16 in binary_conv3x3_tile) comes from STATIC_GATES replacing the baseline's runtime per-pixel PG multiply/compare (PROVEN, pgconv.h:124 vs :126) rather than a generic gating saving; this comes at a post-route cost of +1,731 LUT and +1,320 FF and fails 250 MHz (-0.042 ns default, -0.138 ns/-0.211 ns Explore; HLS's 11-stage schedule chains dual 33:1 muxes in binary_conv3x3_tile), making Ada ~5-8% slower in wall-clock at each design's own best tool-achievable clock (and 208 vs 216 BRAM is Vivado auto-mapping rather than gating); (c) MEM_OPT (ROM_1P_LUTRAM on conv_weight_all) trades 82 to 98 BRAM tiles (118/216 baseline, 126/216 Ada) for +4,406 to +6,121 LUT and +10,507 to +12,570 FF post-synth with zero cycle impact, while reducing timing slack (R1f_memopt +0.038 ns vs +0.064 ns; R2f_memopt -0.397 ns vs -0.042 ns)."
   }
 }

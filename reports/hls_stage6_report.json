@@ -806,9 +806,9 @@
         {
           "id": "A1",
           "fix": "Register msb_fmap BRAM read outputs before the read mux (DOA_REG=1 / latency=2 resource or scalar read register in pg_conv3x3_tile / binary_conv3x3_tile)",
-          "estimated_latency_cost_cycles": "+1 cycle per binary_conv3x3_tile call = +73 cycles on R2 (+0.12% -> ~59,133 cyc)",
+          "estimated_latency_cost_cycles": "+1 cycle per binary_conv3x3_tile call = +73 cycles on R2 (+0.12% -> ~59,133 cyc) [SUPERSEDED by Stage 7D OPT_MSB_REG: MEASURED +0 cycles on both R2f_reg (59,060) and R1f_reg (61,292) because HLS absorbed the read register into existing Loop 1 depth]",
           "estimated_resource_cost": "0 BRAM, 0 DSP, ~0-200 LUT, ~192-384 FF (free if RAMB36E2 output register absorbed)",
-          "estimated_timing_effect_ns": "~1.4-1.6 ns path reduction (cuts BRAM clk-to-out + route off the mux tree)"
+          "estimated_timing_effect_ns": "~1.4-1.6 ns path reduction (cuts BRAM clk-to-out + route off the mux tree) [NOTE: Stage 7D R2f_reg still failed 4.000 ns at -0.241 ns because U4->U3 remained chained]"
         },
         {
           "id": "A2",
