@@ -53,3 +53,10 @@ python scripts/finalize_budget.py \
   --out_dir results
 # Add --teacher_path /path/to/model_teacher.pt for adaptive-pg-kd
 ```
+
+## Hardware Results
+- **Scope:** Vivado HLS `2019.2` C-simulation (`N=10,000`), synthesis, `1`-image `xsim` C/RTL co-simulation, and Vivado out-of-context (OOC) place-and-route on `xczu3eg-sbva484-1-e` (Ultra96-V2). Physical board runs, bitstreams, and power measurements are `NOT AVAILABLE`.
+- **Shared-datapath optimizations (`R1k -> R1f`):** `MEASURED` `1.590x` cycle reduction (`97,468 -> 61,292` cycles, `-37.12%`, `245.17 us` at `4.000 ns`) across `1`-image cosim and post-route OOC (`WNS +0.064 ns` at `4.000 ns`; meets `3.700 ns` at `WNS +0.021 ns`).
+- **Channel gating (`R1f -> R2f`):** `MEASURED` `-3.64%` cycles (`61,292 -> 59,060`) and `-16` `PROVEN` tile DSPs (`-18` total, `126 -> 108`), but fails `250 MHz` OOC by `42 ps` (`WNS -0.042 ns`, `+1,731` LUT) and is `~5–8%` (`+5.27%` to `+7.63%`) slower in wall-clock at own best clocks (`238.72–244.09 us` vs `226.78 us`).
+- **Gating ceiling (`ESTIMATED`):** Skipping all `42` gated LSB passes would save at most `24.5%` of `R1f` cycles (`15,008` of `61,292`); Layer 1 holds `44.1%` of that pool (`6,624` cycles) while trained `Ada-KD seed42` keeps Layer 1 `37.5%–62.5%` ON (`14` off tiles all in Layer 3).
+- **Details & reproduction:** See [reports/HARDWARE_RESULTS.md](reports/HARDWARE_RESULTS.md) and [hls/REPRODUCE.md](hls/REPRODUCE.md).
