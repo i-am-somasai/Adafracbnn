@@ -186,7 +186,8 @@ class PGBinaryConv2d(nn.Conv2d):
     def __init__(self, in_channels, out_channels, kernel_size, stride=1,
                  padding=0, dilation=1, groups=1, bias=False,
                  padding_mode='zeros', sparse_bp=True, init=-1.0, 
-                 adaptive_pg=False, target_sparsity=0.15):
+                 adaptive_pg=False, target_sparsity=0.15,
+                 tile_gates=False, tile_gate_init=None, tile_size=16):
         super(PGBinaryConv2d, self).__init__(in_channels, out_channels,
                                        kernel_size, stride,
                                        padding, dilation, groups,
@@ -203,9 +204,23 @@ class PGBinaryConv2d(nn.Conv2d):
         ''' Adaptive PG: learnable gate vector '''
         self.adaptive_pg = adaptive_pg
         self.target_sparsity = target_sparsity
+        self.tile_gates = bool(tile_gates)
+        self.tile_size = int(tile_size)
         if adaptive_pg:
-            # Learnable gate vector g ∈ [0,1]^Cout (sigmoid)
-            self.gate_logits = nn.Parameter(torch.randn(out_channels) * 0.1)
+            if self.tile_gates:
+                if out_channels % self.tile_size != 0:
+                    raise ValueError(
+                        f"out_channels={out_channels} must be divisible by tile_size={self.tile_size}"
+                    )
+                num_tiles = out_channels // self.tile_size
+                if tile_gate_init is None:
+                    init_logits = torch.randn(num_tiles) * 0.1
+                else:
+                    init_logits = torch.full((num_tiles,), float(tile_gate_init))
+                self.gate_logits = nn.Parameter(init_logits)
+            else:
+                # Learnable gate vector g ∈ [0,1]^Cout (sigmoid)
+                self.gate_logits = nn.Parameter(torch.randn(out_channels) * 0.1)
             # Temperature for annealing
             self.register_buffer('temperature', torch.tensor(1.0))
             # Threshold for hard decisions
@@ -216,15 +231,27 @@ class PGBinaryConv2d(nn.Conv2d):
         ''' number of output features computed at high precision '''
         self.num_high = torch.zeros(1)
 
-    def _tempered_gates(self):
-        """Return tempered gate probabilities used in forward and regularizers."""
+    def _tempered_raw_gates(self):
+        """Return unexpanded tempered gate probabilities (tile- or channel-level)."""
         return torch.sigmoid(self.gate_logits / self.temperature)
 
-    def _ste_gates(self):
-        """Return (soft_gates, gates_ste) matching the forward pass."""
-        gates = self._tempered_gates()
+    def _ste_raw_gates(self):
+        """Return (soft_gates, gates_ste) at native parameter granularity."""
+        gates = self._tempered_raw_gates()
         hard_gates = (gates > self.hard_threshold).float()
         gates_ste = hard_gates.detach() + gates - gates.detach()
+        return gates, gates_ste
+
+    def _tempered_gates(self):
+        """Return tempered gate probabilities expanded to channels for forward/regularizers."""
+        gates = self._tempered_raw_gates()
+        return gates.repeat_interleave(self.tile_size) if self.tile_gates else gates
+
+    def _ste_gates(self):
+        """Return (soft_gates, gates_ste) expanded to [out_channels] matching forward()."""
+        gates, gates_ste = self._ste_raw_gates()
+        if self.tile_gates:
+            return gates.repeat_interleave(self.tile_size), gates_ste.repeat_interleave(self.tile_size)
         return gates, gates_ste
 
     def forward(self, input):
@@ -300,7 +327,9 @@ class PGBinaryConv2d(nn.Conv2d):
                 'gate_mean': gates.mean().item(),
                 'gate_std': gates.std().item(),
                 'undecided_fraction': undecided_fraction,
-                'num_channels': int(logits.numel()),
+                'num_channels': int(self.out_channels),
+                'num_gate_logits': int(logits.numel()),
+                'tile_gates': self.tile_gates,
                 'logit_mean': logits.mean().item(),
                 'logit_std': logits.std().item(),
                 'logit_min': logits.min().item(),

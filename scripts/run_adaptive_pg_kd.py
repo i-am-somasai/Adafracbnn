@@ -35,11 +35,18 @@ def parse_args(argv=None):
     parser.add_argument("--kd_alpha", type=float, default=0.7)
     parser.add_argument("--max_batches", type=int, default=None)
     parser.add_argument("--allow_cpu", action="store_true")
+    parser.add_argument("--save_dir", type=str, default=None)
+    parser.add_argument("--tile_gates", action="store_true")
+    parser.add_argument("--tile_gate_init", type=float, default=None)
+    parser.add_argument("--budget_mode", type=str, default="channels", choices=["channels", "cycles"])
+    parser.add_argument("--target_active_cycles", type=float, default=None)
     return parser.parse_args(argv)
 
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.budget_mode == "cycles" and args.target_active_cycles is None:
+        raise ValueError("--target_active_cycles is required when --budget_mode='cycles'")
     epochs = 15 if args.smoke and args.epochs == 250 else args.epochs
     out_dir = os.path.abspath(args.out_dir)
 
@@ -47,7 +54,10 @@ def main(argv=None):
         epochs, args.allow_cpu, args.data_dir, out_dir, teacher_path=args.teacher_path
     )
 
-    save_dir = os.path.join(REPO_ROOT, "save_CIFAR10_model_smoke" if args.smoke else "save_CIFAR10_model")
+    if args.save_dir is not None:
+        save_dir = os.path.abspath(args.save_dir)
+    else:
+        save_dir = os.path.join(REPO_ROOT, "save_CIFAR10_model_smoke" if args.smoke else "save_CIFAR10_model")
     print(f"checkpoint dir: {save_dir}")
     ckpt_path = os.path.join(save_dir, "states_adaptive-pg-kd.pt")
     resume_path = find_resumable_checkpoint(ckpt_path, epochs)
@@ -74,6 +84,14 @@ def main(argv=None):
         "--results_json", results_json,
         "-s",
     ]
+    if args.tile_gates:
+        cmd.append("--tile_gates")
+    if args.tile_gate_init is not None:
+        cmd += ["--tile_gate_init", str(args.tile_gate_init)]
+    if args.budget_mode != "channels":
+        cmd += ["--budget_mode", args.budget_mode]
+    if args.target_active_cycles is not None:
+        cmd += ["--target_active_cycles", str(args.target_active_cycles)]
     if resume_path:
         cmd += ["-r", resume_path]
     if args.max_batches is not None:
@@ -89,7 +107,12 @@ def main(argv=None):
 
     with open(results_json, "r") as f:
         payload = json.load(f)
-    _, gate_msg = metrics_util.evaluate_gate_check(payload, args.target_sparsity)
+    _, gate_msg = metrics_util.evaluate_gate_check(
+        payload,
+        args.target_sparsity,
+        budget_mode=args.budget_mode,
+        target_active_cycles=args.target_active_cycles,
+    )
     print(gate_msg)
     with open(log_path, "a") as lf:
         lf.write(gate_msg + "\n")

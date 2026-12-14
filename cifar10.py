@@ -11,6 +11,7 @@ import torch.optim as optim
 import utils.utils as util
 import utils.quantization as q
 import utils.metrics as metrics_util
+from utils.hls_cost import format_hls_tile_cost_table
 
 import numpy as np
 import os, time, sys
@@ -72,8 +73,20 @@ parser.add_argument('--seed', type=int, default=None,
                     help='random seed for reproducibility')
 parser.add_argument('--max_batches', type=int, default=None,
                     help='cap batches per epoch (for smoke tests only)')
+parser.add_argument('--tile_gates', action='store_true',
+                    help='use one learnable gate logit per 16-channel tile (42 total)')
+parser.add_argument('--tile_gate_init', type=float, default=None,
+                    help='optional initial constant logit value for --tile_gates (default: randn*0.1)')
+parser.add_argument('--budget_mode', type=str, default='channels',
+                    choices=['channels', 'cycles'],
+                    help='gate budget regularization mode: channels or cycles')
+parser.add_argument('--target_active_cycles', type=float, default=None,
+                    help='target active fraction of gated LSB cycles (required for --budget_mode=cycles)')
 
 args = parser.parse_args()
+
+if args.budget_mode == 'cycles' and args.target_active_cycles is None:
+    raise ValueError("--target_active_cycles is required when --budget_mode='cycles'")
 
 # Validate model_id
 if args.model_id < 0 or args.model_id >= len(candidates):
@@ -146,8 +159,18 @@ def generate_model(model_arch):
     if 'binput-pg' == model_arch:
         return m.resnet20(batch_size=args.batch_size, num_gpus=num_gpus)
     elif 'adaptive-pg' in model_arch:
-        return m.resnet20(batch_size=args.batch_size, num_gpus=num_gpus,
-                         adaptive_pg=True, target_sparsity=args.target_sparsity)
+        if args.budget_mode == 'cycles':
+            print(format_hls_tile_cost_table())
+        return m.resnet20(
+            batch_size=args.batch_size,
+            num_gpus=num_gpus,
+            adaptive_pg=True,
+            target_sparsity=args.target_sparsity,
+            tile_gates=args.tile_gates,
+            tile_gate_init=args.tile_gate_init,
+            budget_mode=args.budget_mode,
+            target_active_cycles=args.target_active_cycles,
+        )
     else:
         raise NotImplementedError("Model architecture is not supported.")
 
@@ -182,7 +205,7 @@ def build_optimizer(net, base_lr, weight_decay, gate_lr):
 
 def train_model(trainloader, testloader, net,
                 optimizer, scheduler, start_epoch, device, teacher_net=None,
-                init_best_acc=0.0):
+                init_best_acc=0.0, epoch_history=None):
     # define the loss function
     criterion = (nn.CrossEntropyLoss().cuda()
                  if torch.cuda.is_available() else nn.CrossEntropyLoss())
@@ -236,6 +259,18 @@ def train_model(trainloader, testloader, net,
     best_model = copy.deepcopy(net.state_dict())
 
     base_net = unwrap_model(net)
+
+    if 'adaptive-pg' in _ARCH:
+        init_metrics = metrics_util.compute_adaptive_gate_metrics(net)
+        if init_metrics and 'cycle_active_fraction' in init_metrics:
+            print(
+                f"Initial epoch 0 gate state: "
+                f"cycle_active_fraction={init_metrics['cycle_active_fraction']:.4f} "
+                f"({init_metrics['active_lsb_cycles']}/{init_metrics['total_lsb_cycles']}), "
+                f"channel_fraction={init_metrics['overall_2bit_fraction']:.4f}, "
+                f"off_tiles={init_metrics['off_16ch_tiles']}/{init_metrics['total_16ch_tiles']}, "
+                f"undecided={init_metrics['undecided_gate_fraction'] * 100:.2f}%"
+            )
 
     for epoch in range(start_epoch, args.num_epoch):  # loop over the dataset multiple times
 
@@ -369,13 +404,35 @@ def train_model(trainloader, testloader, net,
                 sparsity(testloader, net, device)
             
             # Report adaptive PG gate statistics
-            if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_gate_statistics'):
-                gate_stats = base_net.get_gate_statistics()
-                if gate_stats:
-                    total_active = sum(s['active_fraction'] * s['num_channels'] for s in gate_stats)
-                    total_ch = sum(s['num_channels'] for s in gate_stats)
-                    avg_active = total_active / total_ch if total_ch > 0 else 0.0
-                    print(f'Average 2-bit fraction: {avg_active:.3f} (target: {args.target_sparsity:.3f})')
+            ep_metrics = metrics_util.compute_adaptive_gate_metrics(net) if 'adaptive-pg' in _ARCH else {}
+            if ep_metrics:
+                cyc_frac = ep_metrics.get('cycle_active_fraction')
+                ch_frac = ep_metrics['overall_2bit_fraction']
+                off_t = ep_metrics['off_16ch_tiles']
+                tot_t = ep_metrics['total_16ch_tiles']
+                undec_pct = ep_metrics['undecided_gate_fraction'] * 100.0
+                if cyc_frac is not None:
+                    print(
+                        f'Average 2-bit fraction: {ch_frac:.3f} (target: {args.target_sparsity:.3f}) | '
+                        f'Epoch [{epoch + 1}] cycle_active={cyc_frac:.4f}, channel_frac={ch_frac:.4f}, '
+                        f'off_tiles={off_t}/{tot_t}, undecided={undec_pct:.2f}%'
+                    )
+                else:
+                    print(f'Average 2-bit fraction: {ch_frac:.3f} (target: {args.target_sparsity:.3f})')
+                if epoch_history is not None:
+                    epoch_history.append({
+                        'epoch': epoch + 1,
+                        'train_loss': float(losses.avg),
+                        'train_acc': float(top1.avg),
+                        'test_acc': float(epoch_acc),
+                        'cycle_active_fraction': cyc_frac,
+                        'channel_fraction': float(ch_frac),
+                        'off_16ch_tiles': int(off_t),
+                        'total_16ch_tiles': int(tot_t),
+                        'undecided_pct': float(undec_pct),
+                        'active_lsb_cycles': ep_metrics.get('active_lsb_cycles'),
+                        'total_lsb_cycles': ep_metrics.get('total_lsb_cycles'),
+                    })
             
             if epoch_acc >= best_acc:
                 best_acc = epoch_acc
@@ -631,9 +688,10 @@ def main():
             last_epoch=args.last_epoch)
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start finetuning from epoch {}.".format(start_epoch + 1))
+        epoch_history = []
         best_acc = train_model(trainloader, testloader, net,
                                optimizer, scheduler, start_epoch, device, teacher_net,
-                               init_best_acc=init_best_acc)
+                               init_best_acc=init_best_acc, epoch_history=epoch_history)
         final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
         upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
         if args.results_json or args.save:
@@ -642,7 +700,8 @@ def main():
             )
             payload = metrics_util.build_results_payload(
                 _ARCH + '-finetune', final_acc, best_acc, n_eval, args, net,
-                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__))
+                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__)),
+                epoch_history=epoch_history,
             )
             metrics_util.write_results_json(out_json, payload)
 
@@ -670,9 +729,10 @@ def main():
 
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start training from epoch {}.".format(start_epoch + 1))
+        epoch_history = []
         best_acc = train_model(trainloader, testloader, net,
                                optimizer, scheduler, start_epoch, device, teacher_net,
-                               init_best_acc=init_best_acc)
+                               init_best_acc=init_best_acc, epoch_history=epoch_history)
         final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
         upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
 
@@ -685,7 +745,8 @@ def main():
             )
             payload = metrics_util.build_results_payload(
                 _ARCH, final_acc, best_acc, n_eval, args, net,
-                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__))
+                update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__)),
+                epoch_history=epoch_history,
             )
             metrics_util.write_results_json(out_json, payload)
 

@@ -31,6 +31,7 @@ import torch.nn.functional as F
 
 sys.path.append('../')
 import utils.quantization as q
+from utils.hls_cost import get_hls_tile_costs_by_layer
 
 
 __all__ = ['ResNet', 'resnet20']
@@ -57,17 +58,20 @@ class BasicBlock(nn.Module):
     '''
     expansion = 1
 
-    def __init__(self, in_planes, planes, stride=1, adaptive_pg=False, target_sparsity=0.15):
+    def __init__(self, in_planes, planes, stride=1, adaptive_pg=False, target_sparsity=0.15,
+                 tile_gates=False, tile_gate_init=None):
         super(BasicBlock, self).__init__()
 
         self.rprelu1 = q.RPReLU(in_channels=planes)
         self.rprelu2 = q.RPReLU(in_channels=planes)
 
         self.conv1 = q.PGBinaryConv2d(in_planes, planes, kernel_size=3, stride=stride, padding=1, bias=False,
-                                      adaptive_pg=adaptive_pg, target_sparsity=target_sparsity)
+                                      adaptive_pg=adaptive_pg, target_sparsity=target_sparsity,
+                                      tile_gates=tile_gates, tile_gate_init=tile_gate_init)
         self.bn1 = nn.BatchNorm2d(planes)
         self.conv2 = q.PGBinaryConv2d(planes, planes, kernel_size=3, stride=1, padding=1, bias=False,
-                                      adaptive_pg=adaptive_pg, target_sparsity=target_sparsity)
+                                      adaptive_pg=adaptive_pg, target_sparsity=target_sparsity,
+                                      tile_gates=tile_gates, tile_gate_init=tile_gate_init)
         self.bn2 = nn.BatchNorm2d(planes)
 
         self.shortcut = nn.Sequential()
@@ -91,11 +95,25 @@ class BasicBlock(nn.Module):
 
 class ResNet(nn.Module):
     def __init__(self, block, num_blocks, num_classes=10, batch_size=128, num_gpus=1, 
-                 adaptive_pg=False, target_sparsity=0.15):
+                 adaptive_pg=False, target_sparsity=0.15,
+                 tile_gates=False, tile_gate_init=None,
+                 budget_mode="channels", target_active_cycles=None):
         super(ResNet, self).__init__()
+        if budget_mode not in ("channels", "cycles"):
+            raise ValueError(f"Unsupported budget_mode={budget_mode!r}; expected 'channels' or 'cycles'")
+        if adaptive_pg and budget_mode == "cycles" and target_active_cycles is None:
+            raise ValueError("target_active_cycles is required when budget_mode='cycles'")
+
         self.in_planes = 16
         self.adaptive_pg = adaptive_pg
         self.target_sparsity = target_sparsity
+        self.tile_gates = bool(tile_gates)
+        self.tile_gate_init = tile_gate_init
+        self.budget_mode = budget_mode
+        self.target_active_cycles = target_active_cycles
+        self._hls_tile_costs_by_layer = (
+            get_hls_tile_costs_by_layer() if (adaptive_pg and budget_mode == "cycles") else None
+        )
 
         ''' 
         IMPORTANT: This model uses a binary input encoder that expects 
@@ -120,13 +138,33 @@ class ResNet(nn.Module):
         layers = []
         for stride in strides:
             layers.append(block(self.in_planes, planes, stride, 
-                              adaptive_pg=self.adaptive_pg, target_sparsity=self.target_sparsity))
+                              adaptive_pg=self.adaptive_pg, target_sparsity=self.target_sparsity,
+                              tile_gates=self.tile_gates, tile_gate_init=self.tile_gate_init))
             self.in_planes = planes * block.expansion
 
         return nn.Sequential(*layers)
     
     def get_sparsity_loss(self):
-        """Global channel-weighted STE budget loss across all adaptive PG gates."""
+        """Global STE budget loss (uniform channels or HLS tile cycle-weighted)."""
+        if self.budget_mode == "cycles":
+            cost_map = self._hls_tile_costs_by_layer or get_hls_tile_costs_by_layer()
+            active_cycles = 0.0
+            total_cycles = 0
+            for name, module in self.named_modules():
+                if isinstance(module, q.PGBinaryConv2d) and module.adaptive_pg:
+                    rec = cost_map[name]
+                    if module.tile_gates:
+                        _, p_tile = module._ste_raw_gates()
+                    else:
+                        _, gates_ste = module._ste_gates()
+                        p_tile = gates_ste.view(rec.num_tiles, module.tile_size).mean(dim=1)
+                    active_cycles = active_cycles + (p_tile * float(rec.tile_cost_cycles)).sum()
+                    total_cycles += rec.conv_lsb_cycles
+            if total_cycles == 0:
+                return 0.0
+            cycle_frac = active_cycles / float(total_cycles)
+            return (cycle_frac - float(self.target_active_cycles)) ** 2
+
         total_ste = 0.0
         total_channels = 0
         for module in self.modules():
@@ -179,14 +217,18 @@ class ResNet(nn.Module):
         return out
 
 
-def resnet20(num_classes=10, batch_size=128, num_gpus=1, adaptive_pg=False, target_sparsity=0.15):
+def resnet20(num_classes=10, batch_size=128, num_gpus=1, adaptive_pg=False, target_sparsity=0.15,
+             tile_gates=False, tile_gate_init=None,
+             budget_mode="channels", target_active_cycles=None):
     if adaptive_pg:
         print("Adaptive Binary Input PG PreAct RPrelu ResNet-20 BNN (Ada-FracBNN)")
     else:
         print("Binary Input PG PreAct RPrelu ResNet-20 BNN")
     return ResNet(BasicBlock, [3, 3, 3], num_classes=num_classes,
                   batch_size=batch_size, num_gpus=num_gpus, 
-                  adaptive_pg=adaptive_pg, target_sparsity=target_sparsity)
+                  adaptive_pg=adaptive_pg, target_sparsity=target_sparsity,
+                  tile_gates=tile_gates, tile_gate_init=tile_gate_init,
+                  budget_mode=budget_mode, target_active_cycles=target_active_cycles)
 
 
 #########################

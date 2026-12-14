@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import torch
+from utils.hls_cost import get_hls_tile_costs_by_layer
 import utils.quantization as q
 
 
@@ -48,12 +49,17 @@ def compute_adaptive_gate_metrics(net):
     weighted_2bit_ops = 0.0
     off_tiles = 0
     total_tiles = 0
+    active_lsb_cycles = 0
+    total_lsb_cycles = 0
+    per_layer_cycle_active = {}
+
+    hls_cost_map = get_hls_tile_costs_by_layer()
+    use_hls_cycles = [name for name, _ in layers] == list(hls_cost_map.keys())
 
     with torch.no_grad():
         for name, module in layers:
             logits = module.gate_logits.detach().cpu().float()
-            temp = float(module.temperature.detach().cpu().item())
-            gates = torch.sigmoid(logits / temp)
+            gates = module._tempered_gates().detach().cpu().float()
             hard = (gates > float(module.hard_threshold.detach().cpu().item())).float()
 
             active_frac = float(hard.mean().item())
@@ -77,7 +83,14 @@ def compute_adaptive_gate_metrics(net):
             if n_ch % 16 == 0:
                 tiles = hard.view(-1, 16)
                 total_tiles += tiles.shape[0]
-                off_tiles += int((tiles.sum(dim=1) == 0).sum().item())
+                tile_active = (tiles.sum(dim=1) > 0)
+                off_tiles += int((~tile_active).sum().item())
+                if use_hls_cycles:
+                    rec = hls_cost_map[name]
+                    layer_act_cyc = int(tile_active.sum().item()) * rec.tile_cost_cycles
+                    active_lsb_cycles += layer_act_cyc
+                    total_lsb_cycles += rec.conv_lsb_cycles
+                    per_layer_cycle_active[name] = float(layer_act_cyc / rec.conv_lsb_cycles)
 
     cat_logits = torch.cat(all_logits, dim=0)
     cat_gates = torch.cat(all_tempered_gates, dim=0)
@@ -88,8 +101,10 @@ def compute_adaptive_gate_metrics(net):
     effective_bits = 1.0 + bit_op_weighted_2bit
     undecided_fraction = float((torch.abs(cat_gates - 0.5) < 0.1).float().mean().item())
 
-    return {
+    result = {
         "total_gate_channels": int(cat_hard.numel()),
+        "total_gate_logits": int(cat_logits.numel()),
+        "tile_gates": bool(any(getattr(m, "tile_gates", False) for _, m in layers)),
         "overall_2bit_fraction": overall_2bit_fraction,
         "per_layer_2bit_fraction": per_layer_2bit,
         "gate_logit_stats": {
@@ -104,10 +119,47 @@ def compute_adaptive_gate_metrics(net):
         "off_16ch_tiles": int(off_tiles),
         "total_16ch_tiles": int(total_tiles),
     }
+    if use_hls_cycles and total_lsb_cycles > 0:
+        result["active_lsb_cycles"] = int(active_lsb_cycles)
+        result["total_lsb_cycles"] = int(total_lsb_cycles)
+        result["cycle_active_fraction"] = float(active_lsb_cycles / total_lsb_cycles)
+        result["per_layer_cycle_active_fraction"] = per_layer_cycle_active
+    return result
 
 
-def evaluate_gate_check(metrics, target_sparsity, tol=0.05, max_undecided=0.05):
-    """Return (passed: bool, message: str) for overall 2-bit fraction and undecided gates."""
+def evaluate_gate_check(
+    metrics,
+    target_sparsity,
+    tol=0.05,
+    max_undecided=0.05,
+    budget_mode="channels",
+    target_active_cycles=None,
+):
+    """Return (passed: bool, message: str) for budget fraction and undecided gates."""
+    if budget_mode == "cycles":
+        if target_active_cycles is None:
+            raise ValueError("target_active_cycles is required when budget_mode='cycles'")
+        target = float(target_active_cycles)
+        cyc_frac = metrics["cycle_active_fraction"]
+        ch_frac = metrics["overall_2bit_fraction"]
+        undecided = metrics["undecided_gate_fraction"]
+        ok_frac = abs(cyc_frac - target) <= tol
+        ok_undec = undecided < max_undecided
+        passed = ok_frac and ok_undec
+        status = "PASS" if passed else "FAIL"
+        msg = (
+            f"GATE CHECK: {status} "
+            f"(budget_mode=cycles, cycle_active={cyc_frac:.4f}, target={target:.4f} +/- {tol:.2f}, "
+            f"channel_frac={ch_frac:.4f}, "
+            f"undecided={undecided * 100:.2f}% < {max_undecided * 100:.1f}%, "
+            f"off_tiles={metrics['off_16ch_tiles']}/{metrics['total_16ch_tiles']}, "
+            f"active_lsb_cycles={metrics['active_lsb_cycles']}/{metrics['total_lsb_cycles']})"
+        )
+        return passed, msg
+
+    if budget_mode != "channels":
+        raise ValueError(f"Unsupported budget_mode={budget_mode!r}")
+
     overall = metrics["overall_2bit_fraction"]
     undecided = metrics["undecided_gate_fraction"]
     ok_frac = abs(overall - target_sparsity) <= tol
@@ -151,6 +203,7 @@ def build_results_payload(
     net,
     update_sparsity=None,
     repo_dir=None,
+    epoch_history=None,
 ):
     """Assemble the complete results JSON dictionary for a training run."""
     args_dict = vars(args_obj).copy() if args_obj is not None else {}
@@ -169,6 +222,8 @@ def build_results_payload(
     gate_metrics = compute_adaptive_gate_metrics(net)
     if gate_metrics:
         payload.update(gate_metrics)
+    if epoch_history is not None:
+        payload["epoch_history"] = list(epoch_history)
     return payload
 
 

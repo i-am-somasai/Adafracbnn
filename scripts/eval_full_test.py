@@ -84,7 +84,7 @@ def remap_legacy_placeholder_state_dict(state_dict, model_state_dict):
     return remapped, key_diff
 
 
-def build_model(arch, batch_size, target_sparsity=0.15):
+def build_model(arch, batch_size, target_sparsity=0.15, tile_gates=False):
     """Construct the uninitialized model matching `arch`."""
     if arch == "teacher":
         return m.fp_resnet20(num_classes=10)
@@ -96,8 +96,27 @@ def build_model(arch, batch_size, target_sparsity=0.15):
             num_gpus=1,
             adaptive_pg=True,
             target_sparsity=target_sparsity,
+            tile_gates=tile_gates,
         )
     raise ValueError(f"Unsupported architecture: {arch}")
+
+
+def infer_tile_gates_from_state_dict(state_dict, arch):
+    """Infer whether an adaptive-pg state_dict uses 42 tile gates instead of 672 channel gates."""
+    if arch not in ("adaptive-pg", "adaptive-pg-kd"):
+        return False
+    gate_tensors = [v for k, v in state_dict.items() if k.endswith(".gate_logits")]
+    if not gate_tensors:
+        return False
+    total_logits = sum(int(t.numel()) for t in gate_tensors)
+    if total_logits == 42:
+        return True
+    if total_logits == 672:
+        return False
+    raise RuntimeError(
+        f"Unexpected total gate_logits count={total_logits} across {len(gate_tensors)} layers "
+        "(expected 42 for tile_gates or 672 for channel gates)"
+    )
 
 
 def load_model_strict(spec, batch_size):
@@ -106,13 +125,22 @@ def load_model_strict(spec, batch_size):
     if not os.path.isfile(ckpt_path):
         raise FileNotFoundError(f"Checkpoint not found: {ckpt_path}")
 
+    loaded = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    state_dict = util.extract_model_state_dict(loaded, is_data_parallel=False)
+
+    tile_gates_spec = spec.get("tile_gates", None)
+    detected_tile_gates = infer_tile_gates_from_state_dict(state_dict, spec["arch"])
+    if tile_gates_spec is None:
+        tile_gates = detected_tile_gates
+    else:
+        tile_gates = bool(tile_gates_spec)
+
     net = build_model(
         spec["arch"],
         batch_size=batch_size,
         target_sparsity=spec.get("target_sparsity", 0.15),
+        tile_gates=tile_gates,
     )
-    loaded = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    state_dict = util.extract_model_state_dict(loaded, is_data_parallel=False)
 
     remap_info = None
     if spec.get("allow_legacy_placeholder_remap") and "encoder.placeholder" in state_dict:

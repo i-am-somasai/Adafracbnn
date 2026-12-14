@@ -99,15 +99,46 @@ def extract_folded_params(net, arch="adaptive-pg-kd"):
     if names != EXPECTED_LAYER_ORDER:
         raise RuntimeError(f"Unexpected adaptive PG layer order: {names}")
 
+    tile_flags = [bool(getattr(mod, "tile_gates", False)) for _, mod in pg_layers]
+    if any(tile_flags) and not all(tile_flags):
+        raise RuntimeError("Mixed tile_gates and per-channel layers are not supported in HLS export")
+    is_tile_gated = all(tile_flags)
+
     gate_probs = []
-    for _, mod in pg_layers:
-        with torch.no_grad():
-            probs = mod._tempered_gates().detach().cpu().float().numpy()
-        gate_probs.append(probs)
+    if is_tile_gated:
+        tile_logits_count = sum(int(mod.gate_logits.numel()) for _, mod in pg_layers)
+        if tile_logits_count != 42:
+            raise RuntimeError(f"Expected 42 tile gate logits across 18 layers, got {tile_logits_count}")
+        for _, mod in pg_layers:
+            with torch.no_grad():
+                raw_probs = mod._tempered_raw_gates().detach().cpu().float()
+                expanded = raw_probs.repeat_interleave(16).numpy()
+            gate_probs.append(expanded)
+    else:
+        for _, mod in pg_layers:
+            with torch.no_grad():
+                probs = mod._tempered_gates().detach().cpu().float().numpy()
+            gate_probs.append(probs)
+
     gate_mask = np.concatenate(gate_probs, axis=0)
     if gate_mask.shape != (672,):
         raise RuntimeError(f"Expected 672 gates, got {gate_mask.shape}")
+    if is_tile_gated:
+        assert_gate_mask_tile_uniform(gate_mask)
     return params, gate_mask
+
+
+def assert_gate_mask_tile_uniform(gate_mask):
+    """Assert every 16-channel tile in gate_mask[672] has identical probabilities and hard bits."""
+    arr = np.asarray(gate_mask, dtype=np.float32)
+    if arr.shape != (672,):
+        raise AssertionError(f"Expected 672 gates for tile-uniformity check, got {arr.shape}")
+    grouped = arr.reshape(42, 16)
+    if not np.all(grouped == grouped[:, :1]):
+        raise AssertionError("Non-uniform float probabilities inside a 16-channel tile")
+    hard_grouped = grouped > np.float32(0.5)
+    if not np.all(hard_grouped == hard_grouped[:, :1]):
+        raise AssertionError("Non-uniform hard gate bits inside a 16-channel tile")
 
 
 def pack_conv_weights(params):
@@ -452,6 +483,17 @@ def verify_gate_integrity(gate_mask_cc_path, net, arch="adaptive-pg-kd"):
 
     parsed_hard = (gm_vals > np.float32(0.5)).astype(np.float32)
     pg_layers = metrics_util.get_adaptive_pg_layers(net)
+    is_tile_gated = any(bool(getattr(mod, "tile_gates", False)) for _, mod in pg_layers)
+    if is_tile_gated:
+        assert_gate_mask_tile_uniform(gm_vals)
+        raw_tile_bits = np.concatenate(
+            [(mod._tempered_raw_gates().detach().cpu().numpy() > 0.5).astype(np.float32) for _, mod in pg_layers]
+        )
+        if raw_tile_bits.shape != (42,):
+            raise AssertionError(f"Expected 42 tile bits, got {raw_tile_bits.shape}")
+        expected_from_tiles = np.repeat(raw_tile_bits, 16)
+        if not np.array_equal(parsed_hard, expected_from_tiles):
+            raise AssertionError("Parsed hard gates from gate_mask.cc do not match 42 expanded tile bits")
     ckpt_hard = np.concatenate([mod.get_hard_gates().detach().cpu().numpy() for _, mod in pg_layers])
     if not np.array_equal(parsed_hard, ckpt_hard):
         raise AssertionError("Parsed hard gates from gate_mask.cc do not match checkpoint hard gates")
@@ -463,6 +505,8 @@ def verify_gate_integrity(gate_mask_cc_path, net, arch="adaptive-pg-kd"):
     ]
     return {
         "gate_count": int(gm_vals.size),
+        "tile_gates": bool(is_tile_gated),
+        "tile_uniformity_verified": bool(is_tile_gated),
         "hard_gates_match_checkpoint": True,
         "gates_on": int(parsed_hard.sum()),
         "near_half_count": len(near_half),
@@ -1049,6 +1093,7 @@ def main():
     parser.add_argument("--num_layer_images", type=int, default=4)
     parser.add_argument("--chunk_size", type=int, default=0, help="Optional conv1_input chunk size (e.g. 1000) under chunks/chunk_XX/.")
     parser.add_argument("--skip_numpy_gates", action="store_true", help="Skip NumPy verification gates and record them as 'skipped'.")
+    parser.add_argument("--tile_gates", action="store_true", help="Require tile-gated checkpoint (42 tile logits expanded to 672).")
     parser.add_argument("--tol", type=float, default=1e-5)
     parser.add_argument("--linear_rel_tol", type=float, default=1e-5)
     args = parser.parse_args()
@@ -1058,6 +1103,7 @@ def main():
         "arch": args.arch,
         "checkpoint": args.checkpoint,
         "allow_legacy_placeholder_remap": (args.arch == "binput-pg"),
+        "tile_gates": True if args.tile_gates else None,
     }
     net_batch, remap_info = load_model_strict(spec, batch_size=args.batch_size)
     net_b1, _ = load_model_strict(spec, batch_size=1)
