@@ -588,8 +588,8 @@
       "weights": "Ada-KD seed42",
       "cosim_1_image": {
         "cycles": 59060,
-        "latency_us_at_4ns_nominal": 236.24,
-        "note": "MEASURED manual xelab --O0 + xsim flow, bit-identical to r2_img0_ref.bin; -39.41% (1.650x) vs R1k; -3.64% vs R1f"
+        "latency_us_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us; see Stage 6C/8A)",
+        "note": "MEASURED manual xelab --O0 + xsim flow, bit-identical to r2_img0_ref.bin; -39.41% cycle reduction vs R1k (1.650x cycle ratio only; HYPOTHETICAL at 4.000 ns because R2f fails 250 MHz post-route at -0.042 ns); -3.64% cycles vs R1f"
       },
       "csynth_pessimistic": {
         "totals": {
