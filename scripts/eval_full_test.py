@@ -280,6 +280,9 @@ def build_default_specs(artifacts_dir):
     kd43_path, kd43_json = _load_json_by_seed(
         artifacts_dir, "results_adaptive-pg-kd", expected_seed=43
     )
+    kd44_path, kd44_json = _load_json_by_seed(
+        artifacts_dir, "results_adaptive-pg-kd", expected_seed=44
+    )
 
     return [
         {
@@ -358,6 +361,19 @@ def build_default_specs(artifacts_dir):
             "is_adaptive": True,
             "target_sparsity": kd43_json["args"].get("target_sparsity", 0.15),
             "repro_target": float(kd43_json["final_test_accuracy"]),
+            "repro_tol": 0.05,
+        },
+        {
+            "name": "adaptive-pg-kd-seed44",
+            "arch": "adaptive-pg-kd",
+            "seed": kd44_json.get("seed"),
+            "checkpoint": os.path.join(artifacts_dir, "model_adaptive-pg-kd_seed44.pt"),
+            "results_json": kd44_path,
+            "normalize_inputs": False,
+            "collect_pg": True,
+            "is_adaptive": True,
+            "target_sparsity": kd44_json["args"].get("target_sparsity", 0.15),
+            "repro_target": float(kd44_json["final_test_accuracy"]),
             "repro_tol": 0.05,
         },
     ]
@@ -473,19 +489,20 @@ def format_table(rows):
     """Return human-readable summary table of full-set evaluation results."""
     header = (
         f"{'model':<24} {'acc_9984':>9} {'acc_10000':>10} {'n_img':>6} "
-        f"{'upd_spar%':>10} {'2bit_frac':>10} {'eff_bits':>9} {'off_tiles':>10} {'undecided':>10}"
+        f"{'upd_spar%':>10} {'2bit_frac':>10} {'cyc_act':>9} {'eff_bits':>9} {'off_tiles':>10} {'undecided':>10}"
     )
     lines = [header, "-" * len(header)]
     for r in rows:
         gm = r.get("gate_metrics") or {}
         spar = f"{r['update_sparsity']:.2f}" if r["update_sparsity"] is not None else "-"
         frac2 = f"{gm['overall_2bit_fraction']:.4f}" if gm else "-"
+        cyc_act = f"{gm['cycle_active_fraction']:.4f}" if "cycle_active_fraction" in gm else "-"
         ebits = f"{gm['effective_bits']:.4f}" if gm else "-"
         tiles = f"{gm['off_16ch_tiles']}/{gm['total_16ch_tiles']}" if gm else "-"
         undec = f"{gm['undecided_gate_fraction']:.4f}" if gm else "-"
         lines.append(
             f"{r['model']:<24} {r['acc_9984']:>9.2f} {r['acc_10000']:>10.2f} "
-            f"{r['n_images']:>6d} {spar:>10} {frac2:>10} {ebits:>9} {tiles:>10} {undec:>10}"
+            f"{r['n_images']:>6d} {spar:>10} {frac2:>10} {cyc_act:>9} {ebits:>9} {tiles:>10} {undec:>10}"
         )
     return "\n".join(lines)
 

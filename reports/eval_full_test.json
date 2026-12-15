@@ -1,5 +1,5 @@
 {
-  "commit_hash": "760d453c15dffd546b3f48931d22d21bcdec9c13",
+  "commit_hash": "13bad140a6af3633a653671d28361655febe7e62",
   "torch_version": "2.2.0+cu121",
   "device": "cpu",
   "models": [
@@ -58,6 +58,8 @@
       "update_sparsity": 61.867559523809526,
       "gate_metrics": {
         "total_gate_channels": 672,
+        "total_gate_logits": 672,
+        "tile_gates": false,
         "overall_2bit_fraction": 0.1770833283662796,
         "per_layer_2bit_fraction": {
           "layer1.0.conv1": 0.5625,
@@ -89,7 +91,30 @@
         "effective_bits": 1.2876838235294117,
         "bit_op_weighted_2bit_fraction": 0.28768382352941174,
         "off_16ch_tiles": 13,
-        "total_16ch_tiles": 42
+        "total_16ch_tiles": 42,
+        "active_lsb_cycles": 12928,
+        "total_lsb_cycles": 15008,
+        "cycle_active_fraction": 0.8614072494669509,
+        "per_layer_cycle_active_fraction": {
+          "layer1.0.conv1": 1.0,
+          "layer1.0.conv2": 1.0,
+          "layer1.1.conv1": 1.0,
+          "layer1.1.conv2": 1.0,
+          "layer1.2.conv1": 1.0,
+          "layer1.2.conv2": 1.0,
+          "layer2.0.conv1": 1.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 1.0,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 0.5,
+          "layer3.1.conv1": 1.0,
+          "layer3.1.conv2": 0.75,
+          "layer3.2.conv1": 0.25,
+          "layer3.2.conv2": 0.25
+        }
       }
     },
     {
@@ -103,6 +128,8 @@
       "update_sparsity": 64.80654761904762,
       "gate_metrics": {
         "total_gate_channels": 672,
+        "total_gate_logits": 672,
+        "tile_gates": false,
         "overall_2bit_fraction": 0.1577380895614624,
         "per_layer_2bit_fraction": {
           "layer1.0.conv1": 0.625,
@@ -134,7 +161,30 @@
         "effective_bits": 1.2628676470588236,
         "bit_op_weighted_2bit_fraction": 0.26286764705882354,
         "off_16ch_tiles": 14,
-        "total_16ch_tiles": 42
+        "total_16ch_tiles": 42,
+        "active_lsb_cycles": 12832,
+        "total_lsb_cycles": 15008,
+        "cycle_active_fraction": 0.8550106609808102,
+        "per_layer_cycle_active_fraction": {
+          "layer1.0.conv1": 1.0,
+          "layer1.0.conv2": 1.0,
+          "layer1.1.conv1": 1.0,
+          "layer1.1.conv2": 1.0,
+          "layer1.2.conv1": 1.0,
+          "layer1.2.conv2": 1.0,
+          "layer2.0.conv1": 1.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 1.0,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 1.0,
+          "layer3.1.conv1": 0.5,
+          "layer3.1.conv2": 0.75,
+          "layer3.2.conv1": 0.25,
+          "layer3.2.conv2": 0.0
+        }
       }
     },
     {
@@ -148,6 +198,8 @@
       "update_sparsity": 70.98214285714286,
       "gate_metrics": {
         "total_gate_channels": 672,
+        "total_gate_logits": 672,
+        "tile_gates": false,
         "overall_2bit_fraction": 0.15625,
         "per_layer_2bit_fraction": {
           "layer1.0.conv1": 0.5,
@@ -179,7 +231,100 @@
         "effective_bits": 1.228860294117647,
         "bit_op_weighted_2bit_fraction": 0.22886029411764705,
         "off_16ch_tiles": 7,
-        "total_16ch_tiles": 42
+        "total_16ch_tiles": 42,
+        "active_lsb_cycles": 13920,
+        "total_lsb_cycles": 15008,
+        "cycle_active_fraction": 0.9275053304904051,
+        "per_layer_cycle_active_fraction": {
+          "layer1.0.conv1": 1.0,
+          "layer1.0.conv2": 1.0,
+          "layer1.1.conv1": 1.0,
+          "layer1.1.conv2": 1.0,
+          "layer1.2.conv1": 1.0,
+          "layer1.2.conv2": 1.0,
+          "layer2.0.conv1": 1.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 1.0,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.5,
+          "layer3.0.conv2": 1.0,
+          "layer3.1.conv1": 1.0,
+          "layer3.1.conv2": 0.75,
+          "layer3.2.conv1": 0.5,
+          "layer3.2.conv2": 0.5
+        }
+      }
+    },
+    {
+      "model": "adaptive-pg-kd-seed44",
+      "arch": "adaptive-pg-kd",
+      "seed": 44,
+      "checkpoint": "model_adaptive-pg-kd_seed44.pt",
+      "acc_9984": 87.03926282051282,
+      "acc_10000": 87.05,
+      "n_images": 10000,
+      "update_sparsity": 59.077380952380956,
+      "gate_metrics": {
+        "total_gate_channels": 672,
+        "total_gate_logits": 672,
+        "tile_gates": false,
+        "overall_2bit_fraction": 0.1547619104385376,
+        "per_layer_2bit_fraction": {
+          "layer1.0.conv1": 0.6875,
+          "layer1.0.conv2": 0.6875,
+          "layer1.1.conv1": 0.625,
+          "layer1.1.conv2": 0.5,
+          "layer1.2.conv1": 0.5625,
+          "layer1.2.conv2": 0.6875,
+          "layer2.0.conv1": 0.09375,
+          "layer2.0.conv2": 0.3125,
+          "layer2.1.conv1": 0.25,
+          "layer2.1.conv2": 0.21875,
+          "layer2.2.conv1": 0.0625,
+          "layer2.2.conv2": 0.0625,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 0.109375,
+          "layer3.1.conv1": 0.015625,
+          "layer3.1.conv2": 0.046875,
+          "layer3.2.conv1": 0.015625,
+          "layer3.2.conv2": 0.0
+        },
+        "gate_logit_stats": {
+          "mean": -40.72532653808594,
+          "std": 41.36550521850586,
+          "min": -60.55310821533203,
+          "max": 60.63903045654297
+        },
+        "undecided_gate_fraction": 0.0014880952658131719,
+        "effective_bits": 1.2876838235294117,
+        "bit_op_weighted_2bit_fraction": 0.28768382352941174,
+        "off_16ch_tiles": 17,
+        "total_16ch_tiles": 42,
+        "active_lsb_cycles": 12544,
+        "total_lsb_cycles": 15008,
+        "cycle_active_fraction": 0.835820895522388,
+        "per_layer_cycle_active_fraction": {
+          "layer1.0.conv1": 1.0,
+          "layer1.0.conv2": 1.0,
+          "layer1.1.conv1": 1.0,
+          "layer1.1.conv2": 1.0,
+          "layer1.2.conv1": 1.0,
+          "layer1.2.conv2": 1.0,
+          "layer2.0.conv1": 1.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 1.0,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.0,
+          "layer3.0.conv2": 0.75,
+          "layer3.1.conv1": 0.25,
+          "layer3.1.conv2": 0.5,
+          "layer3.2.conv1": 0.25,
+          "layer3.2.conv2": 0.0
+        }
       }
     }
   ]
