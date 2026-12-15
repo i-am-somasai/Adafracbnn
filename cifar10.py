@@ -11,7 +11,11 @@ import torch.optim as optim
 import utils.utils as util
 import utils.quantization as q
 import utils.metrics as metrics_util
-from utils.hls_cost import format_hls_tile_cost_table
+from utils.hls_cost import (
+    format_hls_tile_cost_table,
+    get_per_tile_cost_vector,
+    solve_tile_knapsack_dp,
+)
 
 import numpy as np
 import os, time, sys
@@ -82,11 +86,22 @@ parser.add_argument('--budget_mode', type=str, default='channels',
                     help='gate budget regularization mode: channels or cycles')
 parser.add_argument('--target_active_cycles', type=float, default=None,
                     help='target active fraction of gated LSB cycles (required for --budget_mode=cycles)')
+parser.add_argument('--tile_freeze_frac', type=float, default=None,
+                    help='optional fraction F (0 < F < 1) of epochs before DP projection and tile gate freeze')
+parser.add_argument('--tile_ema_decay', type=float, default=0.8,
+                    help='EMA decay factor in [0, 1) for pre-freeze tile gate probabilities (default: 0.8)')
 
 args = parser.parse_args()
 
 if args.budget_mode == 'cycles' and args.target_active_cycles is None:
     raise ValueError("--target_active_cycles is required when --budget_mode='cycles'")
+if not (0.0 <= args.tile_ema_decay < 1.0):
+    raise ValueError(f"--tile_ema_decay must be in [0.0, 1.0), got {args.tile_ema_decay}")
+if args.tile_freeze_frac is not None:
+    if not (0.0 < args.tile_freeze_frac < 1.0):
+        raise ValueError(f"--tile_freeze_frac must satisfy 0 < F < 1, got {args.tile_freeze_frac}")
+    if not (args.tile_gates and args.budget_mode == 'cycles'):
+        raise ValueError("--tile_freeze_frac requires --tile_gates and --budget_mode='cycles'")
 
 # Validate model_id
 if args.model_id < 0 or args.model_id >= len(candidates):
@@ -205,7 +220,8 @@ def build_optimizer(net, base_lr, weight_decay, gate_lr):
 
 def train_model(trainloader, testloader, net,
                 optimizer, scheduler, start_epoch, device, teacher_net=None,
-                init_best_acc=0.0, epoch_history=None):
+                init_best_acc=0.0, epoch_history=None,
+                resume_ckpt=None, freeze_info_out=None):
     # define the loss function
     criterion = (nn.CrossEntropyLoss().cuda()
                  if torch.cuda.is_available() else nn.CrossEntropyLoss())
@@ -260,6 +276,32 @@ def train_model(trainloader, testloader, net,
 
     base_net = unwrap_model(net)
 
+    freeze_enabled = (args.tile_freeze_frac is not None)
+    freeze_epoch = int(args.tile_freeze_frac * args.num_epoch) if freeze_enabled else None
+    tile_ema = None
+    pre_freeze_cyc_history = []
+    tiles_frozen = False
+    active_sparsity_weight = args.sparsity_weight
+    active_entropy_weight = args.entropy_weight
+
+    if freeze_enabled and isinstance(resume_ckpt, dict):
+        if resume_ckpt.get('tile_ema') is not None:
+            tile_ema = [float(x) for x in resume_ckpt['tile_ema']]
+        if resume_ckpt.get('pre_freeze_cycle_history') is not None:
+            pre_freeze_cyc_history = [float(x) for x in resume_ckpt['pre_freeze_cycle_history']]
+        tiles_frozen = bool(resume_ckpt.get('tile_frozen', False))
+
+    if freeze_enabled and start_epoch >= freeze_epoch:
+        resumed_chosen = metrics_util.apply_tile_gate_freeze(base_net, active_mask=None)
+        tiles_frozen = True
+        active_sparsity_weight = 0.0
+        active_entropy_weight = 0.0
+        print(
+            f"TILE FREEZE RESUME (start_epoch={start_epoch} >= E_f={freeze_epoch}): "
+            f"re-applied +/-{int(metrics_util.TILE_FREEZE_LOGIT_SAT)} freeze from logit signs "
+            f"(active_tiles={len(resumed_chosen)}/42, sparsity/entropy weights set to 0)"
+        )
+
     if 'adaptive-pg' in _ARCH:
         init_metrics = metrics_util.compute_adaptive_gate_metrics(net)
         if init_metrics and 'cycle_active_fraction' in init_metrics:
@@ -280,6 +322,34 @@ def train_model(trainloader, testloader, net,
             temp = 5.0 - 4.0 * (epoch / denom)
             temp = max(temp, 1.0)
             base_net.set_temperature(temp)
+
+        if freeze_enabled and not tiles_frozen and epoch == freeze_epoch:
+            curr_probs, inst_hard = metrics_util.collect_tile_gate_probs_and_hard(base_net)
+            if tile_ema is None:
+                tile_ema = list(curr_probs)
+            tile_costs = get_per_tile_cost_vector()
+            total_cost = sum(tile_costs)
+            max_budget = float(args.target_active_cycles) * float(total_cost)
+            chosen_indices, proj_cost, dp_obj = solve_tile_knapsack_dp(
+                tile_ema, tile_costs, max_budget
+            )
+            chosen_set = set(chosen_indices)
+            active_mask = [i in chosen_set for i in range(len(tile_costs))]
+            diff_count = sum(1 for a, b in zip(active_mask, inst_hard) if bool(a) != bool(b))
+            metrics_util.apply_tile_gate_freeze(base_net, active_mask=active_mask)
+            tiles_frozen = True
+            active_sparsity_weight = 0.0
+            active_entropy_weight = 0.0
+            proj_cyc_frac = proj_cost / float(total_cost)
+            ema_str = "[" + ",".join(f"{v:.3f}" for v in tile_ema) + "]"
+            print(
+                f"TILE FREEZE (epoch {epoch + 1}, E_f={freeze_epoch}): "
+                f"chosen_tiles={chosen_indices} ({len(chosen_indices)}/{len(tile_costs)}), "
+                f"projected_cycle_active={proj_cyc_frac:.4f} ({proj_cost}/{total_cost}), "
+                f"dp_objective={dp_obj:.4f}, "
+                f"instant_hard_diff={diff_count}/{len(tile_costs)}, "
+                f"ema={ema_str}"
+            )
 
         # set printing functions
         batch_time = util.AverageMeter('Time/batch', ':.2f')
@@ -339,14 +409,14 @@ def train_model(trainloader, testloader, net,
                                  torch.norm(param - args.gtarget))
                 
                 # Adaptive PG sparsity regularization
-                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_sparsity_loss'):
+                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_sparsity_loss') and active_sparsity_weight > 0.0:
                     sparsity_loss = base_net.get_sparsity_loss()
-                    loss += args.sparsity_weight * sparsity_loss
+                    loss += active_sparsity_weight * sparsity_loss
 
                 # Gate entropy regularizer (encourage crisper 0/1 gates)
-                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_entropy_loss') and args.entropy_weight > 0.0:
+                if 'adaptive-pg' in _ARCH and hasattr(base_net, 'get_entropy_loss') and active_entropy_weight > 0.0:
                     entropy_loss = base_net.get_entropy_loss()
-                    loss += args.entropy_weight * entropy_loss
+                    loss += active_entropy_weight * entropy_loss
 
                 # PG-only feature KD (feature MSE on upgraded channels only)
                 if use_pg_kd and teacher_net is not None and student_feats and teacher_feats:
@@ -419,6 +489,15 @@ def train_model(trainloader, testloader, net,
                     )
                 else:
                     print(f'Average 2-bit fraction: {ch_frac:.3f} (target: {args.target_sparsity:.3f})')
+                if freeze_enabled and epoch < freeze_epoch:
+                    curr_probs, _ = metrics_util.collect_tile_gate_probs_and_hard(base_net)
+                    if tile_ema is None:
+                        tile_ema = list(curr_probs)
+                    else:
+                        d = float(args.tile_ema_decay)
+                        tile_ema = [d * e + (1.0 - d) * p for e, p in zip(tile_ema, curr_probs)]
+                    if cyc_frac is not None:
+                        pre_freeze_cyc_history.append(float(cyc_frac))
                 if epoch_history is not None:
                     epoch_history.append({
                         'epoch': epoch + 1,
@@ -453,7 +532,18 @@ def train_model(trainloader, testloader, net,
                     'scheduler': scheduler.state_dict(),
                     'best_acc': best_acc,
                 }
+                if freeze_enabled:
+                    states['tile_ema'] = tile_ema
+                    states['tile_frozen'] = tiles_frozen
+                    states['freeze_epoch'] = freeze_epoch
+                    states['pre_freeze_cycle_history'] = pre_freeze_cyc_history
                 util.save_states(states, save_folder, suffix=suffix)
+
+    if freeze_enabled and freeze_info_out is not None:
+        freeze_info_out['freeze_epoch'] = freeze_epoch
+        freeze_info_out['pre_freeze_cycle_active_mean_last5'] = (
+            float(np.mean(pre_freeze_cyc_history[-5:])) if pre_freeze_cyc_history else None
+        )
 
     print('Finished Training')
     return best_acc
@@ -689,9 +779,11 @@ def main():
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start finetuning from epoch {}.".format(start_epoch + 1))
         epoch_history = []
+        freeze_info = {}
         best_acc = train_model(trainloader, testloader, net,
                                optimizer, scheduler, start_epoch, device, teacher_net,
-                               init_best_acc=init_best_acc, epoch_history=epoch_history)
+                               init_best_acc=init_best_acc, epoch_history=epoch_history,
+                               resume_ckpt=resume_ckpt, freeze_info_out=freeze_info)
         final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
         upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
         if args.results_json or args.save:
@@ -702,6 +794,8 @@ def main():
                 _ARCH + '-finetune', final_acc, best_acc, n_eval, args, net,
                 update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__)),
                 epoch_history=epoch_history,
+                freeze_epoch=freeze_info.get('freeze_epoch'),
+                pre_freeze_cycle_active_mean_last5=freeze_info.get('pre_freeze_cycle_active_mean_last5'),
             )
             metrics_util.write_results_json(out_json, payload)
 
@@ -730,9 +824,11 @@ def main():
         start_epoch, init_best_acc = restore_training_state(optimizer, scheduler)
         print("Start training from epoch {}.".format(start_epoch + 1))
         epoch_history = []
+        freeze_info = {}
         best_acc = train_model(trainloader, testloader, net,
                                optimizer, scheduler, start_epoch, device, teacher_net,
-                               init_best_acc=init_best_acc, epoch_history=epoch_history)
+                               init_best_acc=init_best_acc, epoch_history=epoch_history,
+                               resume_ckpt=resume_ckpt, freeze_info_out=freeze_info)
         final_acc, n_eval = test_accu(testloader, net, device, return_total=True)
         upd_sparsity = sparsity(testloader, net, device) if 'pg' in _ARCH else None
 
@@ -747,6 +843,8 @@ def main():
                 _ARCH, final_acc, best_acc, n_eval, args, net,
                 update_sparsity=upd_sparsity, repo_dir=os.path.dirname(os.path.abspath(__file__)),
                 epoch_history=epoch_history,
+                freeze_epoch=freeze_info.get('freeze_epoch'),
+                pre_freeze_cycle_active_mean_last5=freeze_info.get('pre_freeze_cycle_active_mean_last5'),
             )
             metrics_util.write_results_json(out_json, payload)
 

@@ -1,11 +1,13 @@
 """Derive per-tile LSB-pass cycle costs from the HLS C++ sources and Section 3B model."""
 from dataclasses import dataclass
+import math
 import os
 import re
-from typing import Dict, List
+from typing import Dict, List, Sequence, Tuple
 
 
 HLS_PIPE_CALL_OVERHEAD_CYCLES = 15
+TILE_COST_UNIT = 16
 EXPECTED_TOTAL_LSB_CYCLES = 15008
 EXPECTED_LAYER_LSB_CYCLES = {1: 6624, 2: 5248, 3: 3136}
 EXPECTED_TOTAL_TILES = 42
@@ -199,6 +201,76 @@ def format_hls_tile_cost_table(records: List[HLSLayerTileCost] = None) -> str:
         f"{sum(r.num_tiles for r in records):>5} {'':<10} {'':>3} {'':>11} {total:>12} {100.0:>6.2f}%"
     )
     return "\n".join(lines)
+
+
+def solve_tile_knapsack_dp(
+    values: Sequence[float],
+    costs: Sequence[int],
+    max_budget_cycles: float,
+    unit: int = TILE_COST_UNIT,
+) -> Tuple[List[int], int, float]:
+    """Exact 0/1 knapsack DP over cost/unit maximizing sum(values[t]) within max_budget_cycles.
+
+    Tie-breaks strictly toward lower total cost by scanning capacities left-to-right.
+    Returns (sorted_selected_indices, selected_cost_cycles, objective_value).
+    """
+    n = len(values)
+    if len(costs) != n:
+        raise ValueError(f"values length ({n}) != costs length ({len(costs)})")
+    if unit <= 0:
+        raise ValueError(f"unit must be positive, got {unit}")
+    for idx, c in enumerate(costs):
+        if int(c) <= 0 or int(c) % unit != 0:
+            raise ValueError(f"costs[{idx}]={c} must be a positive multiple of {unit}")
+
+    weights = [int(c) // unit for c in costs]
+    total_units = sum(weights)
+    cap = int(math.floor(float(max_budget_cycles) / float(unit) + 1e-12))
+    # Never let floating epsilon push integer capacity strictly above max_budget_cycles
+    while cap > 0 and cap * unit > float(max_budget_cycles) + 1e-9:
+        cap -= 1
+    if cap <= 0:
+        return [], 0, 0.0
+    cap = min(cap, total_units)
+
+    neg_inf = float("-inf")
+    dp = [neg_inf] * (cap + 1)
+    dp[0] = 0.0
+    take = [bytearray(cap + 1) for _ in range(n)]
+
+    for i in range(n):
+        w = weights[i]
+        v = float(values[i])
+        if w > cap:
+            continue
+        for c in range(cap, w - 1, -1):
+            prev = dp[c - w]
+            if prev != neg_inf:
+                cand = prev + v
+                if cand > dp[c]:
+                    dp[c] = cand
+                    take[i][c] = 1
+
+    best_c = 0
+    best_val = dp[0]
+    for c in range(1, cap + 1):
+        if dp[c] > best_val:
+            best_val = dp[c]
+            best_c = c
+
+    selected: List[int] = []
+    rem = best_c
+    for i in range(n - 1, -1, -1):
+        if take[i][rem]:
+            selected.append(i)
+            rem -= weights[i]
+    assert rem == 0, f"DP reconstruction residual weight {rem} != 0"
+    selected.reverse()
+
+    selected_cost = sum(int(costs[i]) for i in selected)
+    assert selected_cost <= float(max_budget_cycles) + 1e-9
+    obj = sum(float(values[i]) for i in selected)
+    return selected, selected_cost, obj
 
 
 if __name__ == "__main__":

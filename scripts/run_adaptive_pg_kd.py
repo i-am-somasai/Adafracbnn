@@ -40,6 +40,8 @@ def parse_args(argv=None):
     parser.add_argument("--tile_gate_init", type=float, default=None)
     parser.add_argument("--budget_mode", type=str, default="channels", choices=["channels", "cycles"])
     parser.add_argument("--target_active_cycles", type=float, default=None)
+    parser.add_argument("--tile_freeze_frac", type=float, default=None)
+    parser.add_argument("--tile_ema_decay", type=float, default=0.8)
     return parser.parse_args(argv)
 
 
@@ -47,6 +49,13 @@ def main(argv=None):
     args = parse_args(argv)
     if args.budget_mode == "cycles" and args.target_active_cycles is None:
         raise ValueError("--target_active_cycles is required when --budget_mode='cycles'")
+    if not (0.0 <= args.tile_ema_decay < 1.0):
+        raise ValueError(f"--tile_ema_decay must be in [0.0, 1.0), got {args.tile_ema_decay}")
+    if args.tile_freeze_frac is not None:
+        if not (0.0 < args.tile_freeze_frac < 1.0):
+            raise ValueError(f"--tile_freeze_frac must satisfy 0 < F < 1, got {args.tile_freeze_frac}")
+        if not (args.tile_gates and args.budget_mode == "cycles"):
+            raise ValueError("--tile_freeze_frac requires --tile_gates and --budget_mode='cycles'")
     epochs = 15 if args.smoke and args.epochs == 250 else args.epochs
     out_dir = os.path.abspath(args.out_dir)
 
@@ -92,6 +101,9 @@ def main(argv=None):
         cmd += ["--budget_mode", args.budget_mode]
     if args.target_active_cycles is not None:
         cmd += ["--target_active_cycles", str(args.target_active_cycles)]
+    if args.tile_freeze_frac is not None:
+        cmd += ["--tile_freeze_frac", str(args.tile_freeze_frac)]
+        cmd += ["--tile_ema_decay", str(args.tile_ema_decay)]
     if resume_path:
         cmd += ["-r", resume_path]
     if args.max_batches is not None:

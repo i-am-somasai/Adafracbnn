@@ -7,6 +7,58 @@ from utils.hls_cost import get_hls_tile_costs_by_layer
 import utils.quantization as q
 
 
+TILE_FREEZE_LOGIT_SAT = 30.0
+
+
+def collect_tile_gate_probs_and_hard(net):
+    """Return (probs_list, hard_list) over all adaptive PG gate logits in execution order."""
+    probs_all = []
+    hard_all = []
+    with torch.no_grad():
+        for _, module in get_adaptive_pg_layers(net):
+            probs = module._tempered_raw_gates().detach().cpu().float()
+            thresh = float(module.hard_threshold.detach().cpu().item())
+            hard = (probs > thresh).to(torch.int64)
+            probs_all.extend(float(x) for x in probs.tolist())
+            hard_all.extend(int(x) for x in hard.tolist())
+    return probs_all, hard_all
+
+
+def apply_tile_gate_freeze(net, active_mask=None, sat=TILE_FREEZE_LOGIT_SAT):
+    """Freeze all adaptive PG gate logits to +/-sat and disable grads.
+
+    When active_mask is None, re-applies the freeze from each logit's sign (> 0).
+    Returns sorted list of active gate indices.
+    """
+    layers = get_adaptive_pg_layers(net)
+    if active_mask is not None:
+        total_logits = sum(int(mod.gate_logits.numel()) for _, mod in layers)
+        if len(active_mask) != total_logits:
+            raise ValueError(f"active_mask length {len(active_mask)} != total logits {total_logits}")
+
+    offset = 0
+    chosen_indices = []
+    with torch.no_grad():
+        for _, module in layers:
+            n_logits = int(module.gate_logits.numel())
+            if active_mask is None:
+                chosen = module.gate_logits.detach() > 0.0
+            else:
+                slice_mask = [bool(x) for x in active_mask[offset:offset + n_logits]]
+                chosen = torch.tensor(slice_mask, dtype=torch.bool, device=module.gate_logits.device)
+            sat_val = float(sat)
+            pos = torch.full_like(module.gate_logits, sat_val)
+            neg = torch.full_like(module.gate_logits, -sat_val)
+            module.gate_logits.copy_(torch.where(chosen, pos, neg))
+            module.gate_logits.requires_grad_(False)
+            module.gate_logits.grad = None
+            for idx, is_on in enumerate(chosen.detach().cpu().tolist()):
+                if is_on:
+                    chosen_indices.append(offset + idx)
+            offset += n_logits
+    return chosen_indices
+
+
 def _infer_spatial_size(layer_name, out_channels):
     """Return output feature map (H, W) for CIFAR-10 ResNet-20 layers."""
     if "layer1" in layer_name:
@@ -204,6 +256,8 @@ def build_results_payload(
     update_sparsity=None,
     repo_dir=None,
     epoch_history=None,
+    freeze_epoch=None,
+    pre_freeze_cycle_active_mean_last5=None,
 ):
     """Assemble the complete results JSON dictionary for a training run."""
     args_dict = vars(args_obj).copy() if args_obj is not None else {}
@@ -222,6 +276,10 @@ def build_results_payload(
     gate_metrics = compute_adaptive_gate_metrics(net)
     if gate_metrics:
         payload.update(gate_metrics)
+    if freeze_epoch is not None:
+        payload["freeze_epoch"] = int(freeze_epoch)
+    if pre_freeze_cycle_active_mean_last5 is not None:
+        payload["pre_freeze_cycle_active_mean_last5"] = float(pre_freeze_cycle_active_mean_last5)
     if epoch_history is not None:
         payload["epoch_history"] = list(epoch_history)
     return payload

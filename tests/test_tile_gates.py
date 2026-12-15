@@ -26,6 +26,7 @@ from utils.hls_cost import (  # noqa: E402
     derive_hls_tile_costs,
     format_hls_tile_cost_table,
     get_per_tile_cost_vector,
+    solve_tile_knapsack_dp,
 )
 import utils.metrics as metrics_util  # noqa: E402
 
@@ -267,6 +268,8 @@ def test_run_adaptive_pg_kd_smoke_default_and_tile_forwarding(tmp_path, monkeypa
     ])
     assert "--tile_gates" not in captured[0]
     assert "--budget_mode" not in captured[0]
+    assert "--tile_freeze_frac" not in captured[0]
+    assert "--tile_ema_decay" not in captured[0]
     def_log = (out_def / "adaptive-pg-kd_smoke.log").read_text()
     assert "budget_mode=cycles" not in def_log
     def_json = json.loads((out_def / "results_adaptive-pg-kd_smoke.json").read_text())
@@ -301,3 +304,201 @@ def test_run_adaptive_pg_kd_smoke_default_and_tile_forwarding(tmp_path, monkeypa
     ep0 = tile_json["epoch_history"][0]
     for k in ("cycle_active_fraction", "channel_fraction", "off_16ch_tiles", "undecided_pct"):
         assert k in ep0
+
+
+def _bruteforce_knapsack(values, costs, max_budget):
+    """Exact O(2^n) reference solver breaking objective ties toward strictly lower cost."""
+    n = len(values)
+    best_obj = -1.0
+    best_cost = 0
+    best_subset = []
+    for mask in range(1 << n):
+        subset = [i for i in range(n) if (mask >> i) & 1]
+        c = sum(costs[i] for i in subset)
+        if c <= max_budget:
+            obj = sum(float(values[i]) for i in subset)
+            if obj > best_obj or (obj == best_obj and c < best_cost):
+                best_obj = obj
+                best_cost = c
+                best_subset = subset
+    return best_subset, best_cost, best_obj
+
+
+def test_knapsack_dp_matches_bruteforce_and_tie_breaks_lower_cost():
+    import random
+
+    rng = random.Random(2026)
+    unit_choices = [96, 304, 1104]
+    for trial in range(120):
+        n = rng.randint(1, 14)
+        costs = [rng.choice(unit_choices) for _ in range(n)]
+        if trial % 4 == 0:
+            # Force exact equal/zero values to exercise lower-cost tie breaking
+            values = [rng.choice([0.0, 0.25, 0.5, 1.0]) for _ in range(n)]
+        else:
+            values = [round(rng.uniform(0.0, 1.0), 4) for _ in range(n)]
+
+        total_c = sum(costs)
+        if trial % 5 == 0:
+            # Strictly below minimum item cost -> empty set
+            max_budget = min(costs) - 1.0
+        elif trial % 5 == 1:
+            # Exceeds sum of all costs
+            max_budget = float(total_c) + 500.0
+        else:
+            max_budget = rng.uniform(0.0, float(total_c))
+
+        dp_sel, dp_cost, dp_obj = solve_tile_knapsack_dp(values, costs, max_budget)
+        bf_sel, bf_cost, bf_obj = _bruteforce_knapsack(values, costs, max_budget)
+
+        assert dp_cost <= max_budget + 1e-9
+        assert dp_cost == sum(costs[i] for i in dp_sel)
+        assert abs(dp_obj - bf_obj) < 1e-12
+        assert dp_cost == bf_cost, f"Trial {trial}: DP cost {dp_cost} != BF min cost {bf_cost}"
+        assert dp_sel == sorted(dp_sel)
+
+
+def test_knapsack_dp_never_exceeds_budget_on_hls_costs():
+    costs = get_per_tile_cost_vector(REPO_ROOT)
+    assert len(costs) == 42 and sum(costs) == 15008
+    rng = np.random.RandomState(17)
+    values = rng.uniform(0.05, 0.95, size=42).tolist()
+    for target in (0.0, 0.005, 0.15, 0.30, 0.45, 0.60, 0.85, 1.0):
+        max_budget = target * 15008.0
+        sel, sel_cost, obj = solve_tile_knapsack_dp(values, costs, max_budget)
+        assert sel_cost <= max_budget + 1e-9
+        assert sel_cost == sum(costs[i] for i in sel)
+        assert obj >= 0.0
+
+
+def test_tile_freeze_and_project_4epoch_cpu_smoke(tmp_path, monkeypatch):
+    import re
+    import scripts.run_adaptive_pg_kd as runner_mod
+
+    teacher_path = tmp_path / "teacher.pt"
+    torch.save(fp_resnet20(num_classes=10).state_dict(), teacher_path)
+
+    captured = []
+
+    def run_via_fake_cifar(cmd, log_path):
+        captured.append(list(cmd))
+        fake_cmd = [sys.executable, RUNNER] + list(cmd[1:])
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        res = subprocess.run(fake_cmd, capture_output=True, text=True, check=True)
+        with open(log_path, "w") as lf:
+            lf.write(res.stdout)
+            lf.write(res.stderr)
+
+    monkeypatch.setattr(runner_mod, "run_and_tee", run_via_fake_cifar)
+
+    out_dir = tmp_path / "out_freeze"
+    save_dir = tmp_path / "save_freeze"
+    runner_mod.main([
+        "--allow_cpu", "--epochs", "4", "--batch_size", "32", "--max_batches", "2",
+        "--seed", "42", "--teacher_path", str(teacher_path),
+        "--out_dir", str(out_dir), "--save_dir", str(save_dir), "--data_dir", str(tmp_path / "data"),
+        "--tile_gates", "--budget_mode", "cycles", "--target_active_cycles", "0.45",
+        "--sparsity_weight", "30", "--entropy_weight", "3.0",
+        "--tile_freeze_frac", "0.5", "--tile_ema_decay", "0.8",
+    ])
+    assert "--tile_freeze_frac" in captured[0] and "0.5" in captured[0]
+    assert "--tile_ema_decay" in captured[0] and "0.8" in captured[0]
+
+    log_txt = (out_dir / "adaptive-pg-kd.log").read_text()
+    freeze_lines = [ln for ln in log_txt.splitlines() if ln.startswith("TILE FREEZE (")]
+    assert len(freeze_lines) == 1, f"Expected 1 freeze log line, got {freeze_lines}"
+    fline = freeze_lines[0]
+    m_proj = re.search(r"projected_cycle_active=([0-9.]+)\s+\((\d+)/15008\)", fline)
+    m_tiles = re.search(r"chosen_tiles=\[([0-9,\s]*)\]", fline)
+    assert m_proj and m_tiles
+    proj_cyc = float(m_proj.group(1))
+    proj_cycles_int = int(m_proj.group(2))
+    chosen_tiles = [int(x.strip()) for x in m_tiles.group(1).split(",") if x.strip()]
+    assert "dp_objective=" in fline and "instant_hard_diff=" in fline and "ema=[" in fline
+
+    res_json = json.loads((out_dir / "results_adaptive-pg-kd.json").read_text())
+    expected_proj_frac = proj_cycles_int / 15008.0
+    assert res_json["freeze_epoch"] == 2
+    assert res_json["undecided_gate_fraction"] == 0.0
+    assert res_json["active_lsb_cycles"] == proj_cycles_int
+    assert abs(res_json["cycle_active_fraction"] - expected_proj_frac) < 1e-12
+    assert abs(expected_proj_frac - proj_cyc) < 1e-4
+    ep_hist = res_json["epoch_history"]
+    assert len(ep_hist) == 4
+    expected_pre_mean = float(np.mean([ep_hist[0]["cycle_active_fraction"], ep_hist[1]["cycle_active_fraction"]]))
+    assert abs(res_json["pre_freeze_cycle_active_mean_last5"] - expected_pre_mean) < 1e-6
+    # Logits do not change after freeze (epochs 3 and 4 keep identical cycle_active_fraction and 0% undecided)
+    assert ep_hist[2]["cycle_active_fraction"] == expected_proj_frac
+    assert ep_hist[3]["cycle_active_fraction"] == expected_proj_frac
+    assert ep_hist[2]["undecided_pct"] == 0.0 and ep_hist[3]["undecided_pct"] == 0.0
+
+    # Verify saved model logits equal exact +/-30.0 matching chosen_tiles
+    ckpt = torch.load(out_dir / "model_adaptive-pg-kd.pt", map_location="cpu", weights_only=False)
+    gate_vecs = [ckpt[k] for k in ckpt if k.endswith(".gate_logits")]
+    flat_logits = torch.cat(gate_vecs, dim=0)
+    assert flat_logits.numel() == 42
+    chosen_set = set(chosen_tiles)
+    for idx, val in enumerate(flat_logits.tolist()):
+        expected = 30.0 if idx in chosen_set else -30.0
+        assert val == expected, f"Tile {idx} logit {val} != expected {expected}"
+
+
+def test_tile_freeze_resume_reapplies_from_logit_signs(tmp_path):
+    teacher_path = tmp_path / "teacher.pt"
+    torch.save(fp_resnet20(num_classes=10).state_dict(), teacher_path)
+    save_dir = tmp_path / "save_resume"
+
+    # Phase 1: run 3 epochs with F=0.4 (E_f=1 -> freezes at epoch 2, saves states at epoch 3 >= E_f)
+    res_json_1 = tmp_path / "res1.json"
+    cmd1 = [
+        sys.executable, RUNNER,
+        os.path.join(REPO_ROOT, "cifar10.py"),
+        "-id", "2", "-e", "3", "-b", "32", "--max_batches", "2", "--seed", "11",
+        "-tp", str(teacher_path), "-d", str(tmp_path / "data"),
+        "--save_dir", str(save_dir), "--results_json", str(res_json_1), "-s",
+        "--tile_gates", "--budget_mode", "cycles", "--target_active_cycles", "0.45",
+        "--sparsity_weight", "30", "--entropy_weight", "3.0",
+        "--tile_freeze_frac", "0.4",
+    ]
+    subprocess.run(cmd1, cwd=str(tmp_path), capture_output=True, text=True, check=True)
+
+    states_path = save_dir / "states_adaptive-pg-kd.pt"
+    assert states_path.exists()
+    saved_states = torch.load(states_path, map_location="cpu", weights_only=False)
+    assert saved_states["epoch"] == 3
+    assert saved_states["tile_frozen"] is True
+    pre_resume_logits = torch.cat(
+        [v.clone() for k, v in saved_states["model_state_dict"].items() if k.endswith(".gate_logits")],
+        dim=0,
+    )
+    # Invert tile_ema in checkpoint to prove resume does NOT recompute DP projection
+    saved_states["tile_ema"] = [1.0 - float(v) for v in saved_states["tile_ema"]]
+    torch.save(saved_states, states_path)
+
+    # Phase 2: resume for epoch 4 with F=0.5 (E_f=2 <= start_epoch=3)
+    res_json_2 = tmp_path / "res2.json"
+    cmd2 = [
+        sys.executable, RUNNER,
+        os.path.join(REPO_ROOT, "cifar10.py"),
+        "-id", "2", "-e", "4", "-b", "32", "--max_batches", "2", "--seed", "11",
+        "-tp", str(teacher_path), "-d", str(tmp_path / "data"),
+        "--save_dir", str(save_dir), "--results_json", str(res_json_2),
+        "-r", str(states_path), "-s",
+        "--tile_gates", "--budget_mode", "cycles", "--target_active_cycles", "0.45",
+        "--sparsity_weight", "30", "--entropy_weight", "3.0",
+        "--tile_freeze_frac", "0.5",
+    ]
+    res2 = subprocess.run(cmd2, cwd=str(tmp_path), capture_output=True, text=True, check=True)
+    assert "TILE FREEZE RESUME (start_epoch=3 >= E_f=2)" in res2.stdout
+    assert "TILE FREEZE (" not in res2.stdout  # Must NOT recompute DP
+
+    final_ckpt = torch.load(save_dir / "model_adaptive-pg-kd.pt", map_location="cpu", weights_only=False)
+    post_resume_logits = torch.cat(
+        [v for k, v in final_ckpt.items() if k.endswith(".gate_logits")],
+        dim=0,
+    )
+    assert torch.equal(pre_resume_logits, post_resume_logits)
+    r1 = json.loads(res_json_1.read_text())
+    r2 = json.loads(res_json_2.read_text())
+    assert r2["freeze_epoch"] == 2
+    assert abs(r2["pre_freeze_cycle_active_mean_last5"] - r1["pre_freeze_cycle_active_mean_last5"]) < 1e-6
