@@ -1093,6 +1093,7 @@ def main():
     parser.add_argument("--num_layer_images", type=int, default=4)
     parser.add_argument("--chunk_size", type=int, default=0, help="Optional conv1_input chunk size (e.g. 1000) under chunks/chunk_XX/.")
     parser.add_argument("--skip_numpy_gates", action="store_true", help="Skip NumPy verification gates and record them as 'skipped'.")
+    parser.add_argument("--no_abort_gates", action="store_true", help="Record H1 gate pass/fail in manifest without aborting on N<=100.")
     parser.add_argument("--tile_gates", action="store_true", help="Require tile-gated checkpoint (42 tile logits expanded to 672).")
     parser.add_argument("--tol", type=float, default=1e-5)
     parser.add_argument("--linear_rel_tol", type=float, default=1e-5)
@@ -1118,7 +1119,7 @@ def main():
     gate_integrity = verify_gate_integrity(os.path.join(args.out_dir, "gate_mask.cc"), net_batch, arch=args.arch)
 
     skip_gates = args.skip_numpy_gates or (args.num_images > 1000)
-    abort_main = (args.num_images <= 100) and (args.arch != "binput-pg") and (not skip_gates)
+    abort_main = (args.num_images <= 100) and (args.arch != "binput-pg") and (not skip_gates) and (not args.no_abort_gates)
     golden_summary, verify_summary = _run_golden_and_verify(
         net_batch,
         net_b1,

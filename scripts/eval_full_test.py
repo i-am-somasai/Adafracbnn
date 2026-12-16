@@ -250,19 +250,19 @@ def verify_gate_metrics_match(gate_metrics, ref_json_path, tol=1e-5):
             )
 
 
-def _load_json_by_seed(artifacts_dir, prefix, expected_seed):
-    """Find and load a results JSON in `artifacts_dir` matching prefix and seed."""
+def _load_json_by_seed(artifacts_dir, prefix, expected_seed, tile_gates=False):
+    """Find and load a results JSON in `artifacts_dir` matching prefix, seed, and tile_gates mode."""
     matches = []
     for fname in sorted(os.listdir(artifacts_dir)):
         if fname.startswith(prefix) and fname.endswith(".json"):
             fpath = os.path.join(artifacts_dir, fname)
             with open(fpath, "r") as f:
                 data = json.load(f)
-            if data.get("seed") == expected_seed:
+            if data.get("seed") == expected_seed and bool(data.get("tile_gates", False)) == bool(tile_gates):
                 matches.append((fpath, data))
     if len(matches) != 1:
         raise FileNotFoundError(
-            f"Expected 1 JSON matching prefix='{prefix}', seed={expected_seed} in "
+            f"Expected 1 JSON matching prefix='{prefix}', seed={expected_seed}, tile_gates={tile_gates} in "
             f"{artifacts_dir}, found {len(matches)}"
         )
     return matches[0]
@@ -283,6 +283,9 @@ def build_default_specs(artifacts_dir):
     kd44_path, kd44_json = _load_json_by_seed(
         artifacts_dir, "results_adaptive-pg-kd", expected_seed=44
     )
+    kd_tile42_path = os.path.join(artifacts_dir, "results_adaptive-pg-kd_tile_t0.45_seed42.json")
+    with open(kd_tile42_path, "r") as f:
+        kd_tile42_json = json.load(f)
 
     return [
         {
@@ -374,6 +377,20 @@ def build_default_specs(artifacts_dir):
             "is_adaptive": True,
             "target_sparsity": kd44_json["args"].get("target_sparsity", 0.15),
             "repro_target": float(kd44_json["final_test_accuracy"]),
+            "repro_tol": 0.05,
+        },
+        {
+            "name": "adaptive-pg-kd-tile-t0.45-seed42",
+            "arch": "adaptive-pg-kd",
+            "seed": kd_tile42_json.get("seed"),
+            "checkpoint": os.path.join(artifacts_dir, "model_adaptive-pg-kd_tile_t0.45_seed42.pt"),
+            "results_json": kd_tile42_path,
+            "normalize_inputs": False,
+            "collect_pg": True,
+            "is_adaptive": True,
+            "tile_gates": True,
+            "target_sparsity": kd_tile42_json["args"].get("target_sparsity", 0.15),
+            "repro_target": float(kd_tile42_json["final_test_accuracy"]),
             "repro_tol": 0.05,
         },
     ]
