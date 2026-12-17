@@ -1,7 +1,7 @@
 # HLS Source Provenance
 
-- **Source directory:** `/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/`
-- **Source git repository:** `/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT`
+- **Source directory:** `<whole_btp_dir>/Updated_BTP/xcel-cifar10/`
+- **Source git repository:** `<whole_btp_dir>`
 - **Source git commit:** `c390ee7` (`Initial commit for AdaFracBNN monorepo with Git LFS`)
 - **Copied contents:**
   - `hls/xcel-cifar10/deploy/FracNet-CIFAR10.py`

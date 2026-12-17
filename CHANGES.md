@@ -79,7 +79,7 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 
 ## Commit 14: Pristine HLS Working Copy (`hls/xcel-cifar10/`)
 - `.gitignore`: Added `!hls/**/*.h` exception so HLS header files are tracked while ignoring `hls/**/bnn.prj/`, `hls/**/.Xil/`, `hls/**/.srcs/`, `hls/**/bin/`, `hls/**/golden/`, `*.jou`, and `*.exe`.
-- `hls/xcel-cifar10/`, `hls/PROVENANCE.md`: Imported unmodified HLS source files and Tcl/Makefile scripts from `/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/` (commit `c390ee7`), excluding build directories, logs, binaries, and SSH key files.
+- `hls/xcel-cifar10/`, `hls/PROVENANCE.md`: Imported unmodified HLS source files and Tcl/Makefile scripts from `<whole_btp_dir>/Updated_BTP/xcel-cifar10/` (commit `c390ee7`), excluding build directories, logs, binaries, and SSH key files.
 
 ## Commit 15: Exported KD Weights/Gates & Golden C-Sim Harness (`hls/xcel-cifar10/source/`)
 - `.gitignore`: Generalized `hls/**/bnn.prj/` to `hls/**/bnn*.prj/` to ignore the golden C-sim Vivado project directory `bnn_golden.prj/`.
@@ -298,7 +298,7 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - **Attribution & superseded estimate:** Clarified that `-18` DSP (`126 -> 108`, `16` in `binary_conv3x3_tile`) comes from `STATIC_GATES` replacing the baseline's runtime per-pixel PG multiply/compare (`PROVEN`, `pgconv.h:124` vs `:126`), not from a generic gating saving; marked Stage `6D` `A1`'s `+73 / +87`-cycle estimate in `reports/hls_stage6_report.json` as **superseded** by Stage `7D` `OPT_MSB_REG`'s `MEASURED` `+0` cycles (`59,060` / `61,292`, absorbed inside existing `Loop 1` depth).
 
 ## Commit 39: Stage 8B: HLS `3.0 ns` target experiment (`reports/hls_stage8_report.json`, `CHANGES.md`)
-- **Hypothesis tested (scratch `syn_csynth.tcl` only; repo `syn.tcl` and frozen `pgconv.h` untouched):** Tightened HLS `create_clock -period 3.0 -name default` (`12.5%` uncertainty = `0.38 ns`) on `R2f` flags (`-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL`, no `MEM_OPT`, no `OPT_MSB_REG`) in `/home/somasai/hls_scratch/R2f_hls3ns/`.
+- **Hypothesis tested (scratch `syn_csynth.tcl` only; repo `syn.tcl` and frozen `pgconv.h` untouched):** Tightened HLS `create_clock -period 3.0 -name default` (`12.5%` uncertainty = `0.38 ns`) on `R2f` flags (`-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL`, no `MEM_OPT`, no `OPT_MSB_REG`) in `<scratch_dir>/R2f_hls3ns/`.
 - **Step 1 `csynth` (`4,134 s`, `R2f_hls3ns_csynth.log`):**
   - `FracNet_T` HLS estimated clock dropped from `5.879 ns` (`R2f` @ `4.0 ns`) to **`5.004 ns`** (`binary_conv3x3_tile`: `4.346 ns`).
   - `binary_conv3x3_tile` `Loop 1` pipeline depth increased from `11` (`90..1098`, tile `94..1102`) to **`14`** (`93..1101`, tile `97..1105`).
