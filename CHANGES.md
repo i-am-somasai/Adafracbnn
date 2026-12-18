@@ -389,4 +389,18 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - **`README.md` & `reports/HARDWARE_RESULTS.md`:** Updated both hardware tables' `Own Best Period` headers/status notes to distinguish `WNS MEASURED` from `period = target - WNS, ESTIMATED`.
 - **`docs/STAGES.md` & `docs/FILE_GUIDE.md`:** Corrected `R1` `4 ns` nominal latency to `376.62 us` (`94,156 × 4 ns`, leaving `389.87 us` on `R1k`), moved the `0.07–0.47` / `29–79%` chatter statistics from Stage T1 into Stage T2 attributed to `10` Kaggle smoke runs (outputs not tracked in the repo), updated Stage P4 runtime wording to `~4–4.5 h` observed on a Kaggle T4, and documented `reports/hls_tile_seeds_report.json` in `docs/FILE_GUIDE.md` (`77` files).
 
+## Commit 50: Stage 12b: hardware flow (pre-P&R) for tile freeze-and-project model (target 0.30, seed 42) (`scripts/eval_full_test.py`, `tests/test_eval_full_test.py`, `reports/eval_full_test.json`, `reports/hls_golden_manifest_tile_t030_seed42.json`, `reports/hls_stage12b_report.json`, `CHANGES.md`)
+- **Strict checkpoint verification & full-test evaluation (`scripts/eval_full_test.py`, `reports/eval_full_test.json`, `tests/test_eval_full_test.py`):**
+  - Verified `~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.30_seed42.pt` (`sha256: 39659a92...`) under `strict=True`: `42` tile logits (`400/672` channels ON), `17/42` off tiles `[0,1,2,3,4,5,6,7,13,19,20,21,29,33,35,38,39]`, **`4,480 / 15,008`** (`0.298507`) active LSB cycles, `0.00%` undecided.
+  - Added `_make_tile_t030_spec` cleanly after `t0.45` seeds `42/43/44` (guarded against matching `t0.45` files via prefix + `target_active_cycles=0.30`); `adaptive-pg-kd-tile-t0.30-seed42` scored **`88.0208%`** (`N=9,984`, `diff = 0.0100 <= 0.05` vs Kaggle `88.0308%`) and **`88.02%`** (`N=10,000`, `effective_bits = 1.4926`), leaving all `10` prior rows (`teacher` through `t0.45-seed44`) bit-for-bit unchanged.
+- **Strict export (`scripts/export_hls_data.py --tile_gates --no_abort_gates --tol 1e-5 --linear_rel_tol 1e-5`, `reports/hls_golden_manifest_tile_t030_seed42.json`):** `0` `FIX_WT` saturations, `400/672` uniform tile gates, `N=100` `gate_ii = pass` (`100%`), `gate_i = fail` (`layer3.2.conv2` max abs err `3.0518e-5`), `gate_iii = fail` (`1` outlier `[48]`; fragile union `[35, 48, 54, 57, 91]`; `125` `b1`-vs-`b100` fragile at `N=10,000`).
+- **HLS C-sim (`-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL`, `<16,9>/<12,4>`):**
+  - `N=100` live-assert run: `86/100`, `0` assertion failures, `msb=45 lsb=25 (conv1_skipped=3, gated=25, gated_skipped=17)`.
+  - `N=10,000` (`653 s`): **`87.77%`** (`8,777/10,000`) vs PT `b1` `88.03%` (agreement `92.98%`, `b=274, c=300`, paired drop **`+0.26 pt`**, `SE = 0.2396 pt`, **`95% CI = [-0.2096, +0.7296] pt`**; vs PT `b100` `88.02%`: `b=275, c=300`, drop `+0.25 pt`, `95% CI = [-0.2200, +0.7200] pt`), passing `<= 1.0 pt`.
+- **`csynth`, `1`-image cosim & Vivado `synth_design` (`reports/hls_stage12b_report.json`):**
+  - `csynth_design` (`4,334 s`): est. clock `4.469 ns`, `binary_conv3x3_tile` `93..1,101` (`205,296 LUT / 78,896 FF / 538 BRAM_18K / 92 DSP`, pessimistic HLS estimate).
+  - `1`-image `xsim` cosim (`281 s`, manual `xelab --O0` fallback): **`50,636` cycles `MEASURED`** (`-128` vs predicted `50,764 = 61,292 - 10,528`; `-17.39%` vs `R1f`, `-14.26%` vs `R2f`, `-4.27%` vs `R2f_tile045`), RTL vs C-sim image `0` logits byte-identical (`sha256: c2c52ecf...`).
+  - Vivado `2019.2` OOC `synth_design` (`758 s`, `4.000 ns`, unplaced): **`53,157 LUT (75.34%) / 39,776 FF (28.19%) / 208/216 BRAM (96.30%) / 111 DSP (30.83%)`**, unplaced `WNS +0.517 ns` (`0` fail). Post-route P&R at `4.000 ns` and `3.700 ns`: **`NOT RUN (deferred to Stage 14)`**. Board metrics: **`NOT AVAILABLE`**.
+
+
 

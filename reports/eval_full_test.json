@@ -536,6 +536,76 @@
           "layer3.2.conv2": 0.75
         }
       }
+    },
+    {
+      "model": "adaptive-pg-kd-tile-t0.30-seed42",
+      "arch": "adaptive-pg-kd",
+      "seed": 42,
+      "checkpoint": "model_adaptive-pg-kd_tile_t0.30_seed42.pt",
+      "acc_9984": 88.02083333333333,
+      "acc_10000": 88.02,
+      "n_images": 10000,
+      "update_sparsity": 69.04761904761905,
+      "gate_metrics": {
+        "total_gate_channels": 672,
+        "total_gate_logits": 42,
+        "tile_gates": true,
+        "overall_2bit_fraction": 0.5952380895614624,
+        "per_layer_2bit_fraction": {
+          "layer1.0.conv1": 0.0,
+          "layer1.0.conv2": 0.0,
+          "layer1.1.conv1": 0.0,
+          "layer1.1.conv2": 0.0,
+          "layer1.2.conv1": 0.0,
+          "layer1.2.conv2": 0.0,
+          "layer2.0.conv1": 0.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 0.5,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.25,
+          "layer3.0.conv2": 1.0,
+          "layer3.1.conv1": 0.75,
+          "layer3.1.conv2": 0.75,
+          "layer3.2.conv1": 0.75,
+          "layer3.2.conv2": 0.5
+        },
+        "gate_logit_stats": {
+          "mean": 5.714285850524902,
+          "std": 29.450754165649414,
+          "min": -30.0,
+          "max": 30.0
+        },
+        "undecided_gate_fraction": 0.0,
+        "effective_bits": 1.4926470588235294,
+        "bit_op_weighted_2bit_fraction": 0.49264705882352944,
+        "off_16ch_tiles": 17,
+        "total_16ch_tiles": 42,
+        "active_lsb_cycles": 4480,
+        "total_lsb_cycles": 15008,
+        "cycle_active_fraction": 0.29850746268656714,
+        "per_layer_cycle_active_fraction": {
+          "layer1.0.conv1": 0.0,
+          "layer1.0.conv2": 0.0,
+          "layer1.1.conv1": 0.0,
+          "layer1.1.conv2": 0.0,
+          "layer1.2.conv1": 0.0,
+          "layer1.2.conv2": 0.0,
+          "layer2.0.conv1": 0.0,
+          "layer2.0.conv2": 1.0,
+          "layer2.1.conv1": 1.0,
+          "layer2.1.conv2": 0.5,
+          "layer2.2.conv1": 1.0,
+          "layer2.2.conv2": 1.0,
+          "layer3.0.conv1": 0.25,
+          "layer3.0.conv2": 1.0,
+          "layer3.1.conv1": 0.75,
+          "layer3.1.conv2": 0.75,
+          "layer3.2.conv1": 0.75,
+          "layer3.2.conv2": 0.5
+        }
+      }
     }
   ]
 }

@@ -1,0 +1,273 @@
+{
+  "stage": "Stage 12b: hardware flow for tile freeze-and-project model (target 0.30, seed 42)",
+  "device": "xczu3eg-sbva484-1-e",
+  "mode": "out_of_context",
+  "honesty_scope": "Simulation, HLS synthesis, 1-image xsim RTL co-simulation, and Vivado 2019.2 OOC synth_design only. Post-route P&R at 4.000 ns and 3.700 ns was skipped (NOT RUN (deferred to Stage 14)). No physical board run exists (NOT AVAILABLE).",
+  "model_checkpoint": {
+    "checkpoint_path": "~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.30_seed42.pt",
+    "checkpoint_sha256": "39659a9201c3ae00dbfdb6e3b3db09901a30de3f02ce01d1d532ee5c294d9a1c",
+    "strict_load": true,
+    "gate_count": 672,
+    "gate_logits_count": 42,
+    "gates_on": 400,
+    "off_16ch_tiles": 17,
+    "off_tile_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      13,
+      19,
+      20,
+      21,
+      29,
+      33,
+      35,
+      38,
+      39
+    ],
+    "active_lsb_cycles": 4480,
+    "total_lsb_cycles": 15008,
+    "cycle_active_fraction": 0.29850746268656714,
+    "undecided_gate_fraction": 0.0
+  },
+  "eval_full_test_summary": {
+    "entry": "adaptive-pg-kd-tile-t0.30-seed42",
+    "report_path": "reports/eval_full_test.json",
+    "log_path": "results/stage12b_eval_full_test.log",
+    "acc_9984_pct": 88.02083333333333,
+    "acc_10000_pct": 88.02,
+    "update_sparsity_pct": 69.04761904761905,
+    "overall_2bit_fraction": 0.5952380895614624,
+    "effective_bits": 1.4926470588235294,
+    "cycle_active_fraction": 0.29850746268656714,
+    "off_16ch_tiles": "17/42",
+    "prior_rows_unchanged": true
+  },
+  "export_and_golden_manifest": {
+    "manifest_path": "reports/hls_golden_manifest_tile_t030_seed42.json",
+    "log_path": "results/stage12b_export_manifest.log",
+    "log_10k_path": "results/stage12b_export_10k.log",
+    "flags": "--arch adaptive-pg-kd --tile_gates --no_abort_gates --tol 1e-5 --linear_rel_tol 1e-5",
+    "n100_gates": {
+      "gate_i_isolated_blocks": "fail",
+      "gate_ii_top1_100pct": "pass",
+      "gate_iii_end_to_end": "fail"
+    },
+    "diagnostic_evidence_not_changed_criterion": {
+      "layer3_2_conv2_max_abs_err": 3.0517578125e-05,
+      "other_17_blocks_max_abs_err": 5.7220458984375e-06,
+      "max_linear_abs_err": 7.62939453125e-06,
+      "max_linear_rel_err": 2.1457672119140625e-06,
+      "max_linear_err_in_ulps": 4.0,
+      "n100_end_to_end_outliers_quantsign": [
+        48
+      ],
+      "fragile_union_n100": [
+        35,
+        48,
+        54,
+        57,
+        91
+      ],
+      "n10000_b1_vs_b100_fragile_count": 125,
+      "fixwt_saturations": 0
+    }
+  },
+  "hls_csim": {
+    "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+    "types": "as-shipped FIX_FM_acc<16,9> / FIX_WT<12,4>",
+    "n100": {
+      "label": "MEASURED (vivado_hls csim)",
+      "log_path": "results/stage12b_csim_build_n100.log",
+      "correct": 86,
+      "total": 100,
+      "assertion_failures": 0,
+      "gates_on": 400,
+      "counters": "msb=45 lsb=25 (conv1=0 conv1_skipped=3 gated=25 gated_skipped=17)"
+    },
+    "n10000": {
+      "label": "MEASURED (C-sim N=10,000, P=10 chunks)",
+      "log_path": "results/stage12b_csim_10k.log",
+      "metrics_path": "results/hls_export_tile_t030/csim_10k_metrics.json",
+      "logits_bin": "results/hls_csim/logits_tile_t030_seed42_10000.bin",
+      "duration_s": 653,
+      "hls_acc_pct": 87.77,
+      "correct": 8777,
+      "total": 10000,
+      "vs_pytorch_b1": {
+        "ref": "pytorch_b1",
+        "hls_acc_pct": 87.77,
+        "hls_correct": 8777,
+        "pt_acc_pct": 88.03,
+        "pt_correct": 8803,
+        "top1_agreement_pct": 92.98,
+        "b_hls_ok_pt_wrong": 274,
+        "c_pt_ok_hls_wrong": 300,
+        "drop_pt": 0.26,
+        "se_pt": 0.2396,
+        "ci95_pt": [
+          -0.2096,
+          0.7296
+        ],
+        "max_abs_logit_diff": 9.58413314819336,
+        "mean_abs_logit_diff": 1.2212976217269897
+      },
+      "vs_pytorch_b100": {
+        "ref": "pytorch_b100",
+        "hls_acc_pct": 87.77,
+        "hls_correct": 8777,
+        "pt_acc_pct": 88.02,
+        "pt_correct": 8802,
+        "top1_agreement_pct": 92.97,
+        "b_hls_ok_pt_wrong": 275,
+        "c_pt_ok_hls_wrong": 300,
+        "drop_pt": 0.25,
+        "se_pt": 0.2398,
+        "ci95_pt": [
+          -0.22,
+          0.72
+        ],
+        "max_abs_logit_diff": 9.58413314819336,
+        "mean_abs_logit_diff": 1.2208565473556519
+      }
+    }
+  },
+  "hls_csynth_and_cosim": {
+    "csynth": {
+      "label": "MEASURED (Vivado HLS 2019.2 csynth estimate; pessimistic for LUT/BRAM)",
+      "duration_s": 4334,
+      "log_path": "~/hls_scratch/logs/R2f_tile030_csynth.log",
+      "report_path": "~/hls_scratch/R2f_tile030/reports/FracNet_T_csynth.rpt",
+      "est_clock_ns": 4.469,
+      "latency_min": 15449,
+      "latency_max": 160791,
+      "tile_latency_min": 93,
+      "tile_latency_max": 1101,
+      "lut": 205296,
+      "ff": 78896,
+      "bram_18k": 538,
+      "dsp48e": 92
+    },
+    "cosim_1_image": {
+      "label": "MEASURED (xsim 1-image idx=0 via manual xelab --O0 fallback after stock xelab exit code 1)",
+      "flow": "manual xelab --O0 + xsim + cosim.pc.exe",
+      "duration_s": 281,
+      "logs": [
+        "~/hls_scratch/logs/R2f_tile030_cosim.log",
+        "~/hls_scratch/logs/R2f_tile030_xelab_o0.log",
+        "~/hls_scratch/logs/R2f_tile030_xsim.log",
+        "~/hls_scratch/logs/R2f_tile030_wrapc_pc.log"
+      ],
+      "lat_rb_path": "~/hls_scratch/R2f_tile030/reports/cosim_lat.rb",
+      "predicted_cycles": 50764,
+      "prediction_formula": "61292 (R1f) - (15008 - 4480) = 50764 cycles",
+      "measured_cycles": 50636,
+      "delta_measured_minus_predicted": -128,
+      "delta_vs_r1f_pct": -17.39,
+      "delta_vs_r2f_pct": -14.26,
+      "delta_vs_r2f_tile045_pct": -4.27,
+      "rtl_vs_csim_img0_bit_identical": true,
+      "img0_logits_sha256": "c2c52ecfed40f6f6087a30b37cf07660898d2fbb13d5625bc084473365d4d6a0"
+    }
+  },
+  "vivado_post_synthesis_and_pnr": {
+    "post_synth": {
+      "label": "MEASURED (Vivado 2019.2 OOC synth_design, unplaced)",
+      "duration_s": 758,
+      "peak_memory_mb": 4688.625,
+      "log_path": "~/hls_scratch/logs/R2f_tile030_vivado_synth.log",
+      "reports_dir": "~/hls_scratch/R2f_tile030/reports",
+      "clb_luts": 53157,
+      "lut_pct": 75.34,
+      "lut_as_logic": 52733,
+      "lut_as_memory": 424,
+      "lut_as_dist_ram": 17,
+      "lut_as_srl": 407,
+      "ff": 39776,
+      "ff_pct": 28.19,
+      "bram_tile": 208,
+      "bram_pct": 96.3,
+      "ramb36e2": 117,
+      "ramb18e2": 182,
+      "bram_18k_eq": 416,
+      "dsp": 111,
+      "dsp_pct": 30.83,
+      "unplaced_wns_ns": 0.517,
+      "unplaced_tns_ns": 0.0,
+      "unplaced_whs_ns": 0.05,
+      "unplaced_total_endpoints": 89970
+    },
+    "post_route_4p000ns_default": "NOT RUN (deferred to Stage 14)",
+    "post_route_3p700ns_default": "NOT RUN (deferred to Stage 14)"
+  },
+  "comparison_table": {
+    "note": "Existing MEASURED rows (R1f, old Ada seed 42 R2f, tile t=0.45 seed 42) copied unchanged from reports/hls_stage12_report.json. Board metrics are NOT AVAILABLE.",
+    "rows": [
+      {
+        "row": "R1f (Baseline + 3 OPTs)",
+        "weights": "Published FracBNN",
+        "flags": "-DBASELINE_NO_GATE -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+        "off_16ch_tiles": "0/42",
+        "pt_b1_acc_10k_pct": 89.1,
+        "hls_csim_acc_10k_pct": 88.11,
+        "cycles_measured": 61292,
+        "wns_4ns_ns": 0.064,
+        "meets_250mhz": true,
+        "wns_3p7ns_ns": 0.021,
+        "own_best_clock_ns": "3.700 (MEASURED pass)",
+        "wall_clock_us_est": "226.78 @ 3.700 ns (245.17 @ 4.000 ns)",
+        "resources_4ns": "50,011 LUT / 38,205 FF / 216 BRAM / 126 DSP"
+      },
+      {
+        "row": "Old Ada seed 42 (R2f)",
+        "weights": "Ada-KD seed 42 (channel gates)",
+        "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+        "off_16ch_tiles": "14/42",
+        "pt_b1_acc_10k_pct": 87.14,
+        "hls_csim_acc_10k_pct": 86.51,
+        "cycles_measured": 59060,
+        "wns_4ns_ns": -0.042,
+        "meets_250mhz": false,
+        "wns_3p7ns_ns": -0.433,
+        "own_best_clock_ns": "4.042 (MEASURED @ 4.000) / 4.133 (ESTIMATED @ 3.700)",
+        "wall_clock_us_est": "238.72 @ 4.042 ns / 244.09 @ 4.133 ns",
+        "resources_4ns": "51,742 LUT / 39,525 FF / 208 BRAM / 108 DSP"
+      },
+      {
+        "row": "Tile freeze t=0.45 seed 42 (R2f_tile045)",
+        "weights": "Ada-KD tile freeze t=0.45 seed 42",
+        "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+        "off_16ch_tiles": "9/42 (all-16-ch; active 6,672/15,008 LSB cyc)",
+        "pt_b1_acc_10k_pct": 88.64,
+        "hls_csim_acc_10k_pct": 88.59,
+        "cycles_measured": 52892,
+        "wns_4ns_ns": -0.254,
+        "meets_250mhz": false,
+        "wns_3p7ns_ns": -0.419,
+        "own_best_clock_ns": "4.254 (MEASURED @ 4.000) / 4.119 (ESTIMATED @ 3.700)",
+        "wall_clock_us_est": "225.00 @ 4.254 ns / 217.86 @ 4.119 ns",
+        "resources_4ns": "51,850 LUT / 39,562 FF / 208 BRAM / 108 DSP"
+      },
+      {
+        "row": "Tile freeze t=0.30 seed 42 (R2f_tile030)",
+        "weights": "Ada-KD tile freeze t=0.30 seed 42",
+        "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
+        "off_16ch_tiles": "17/42 (all-16-ch; active 4,480/15,008 LSB cyc)",
+        "pt_b1_acc_10k_pct": 88.03,
+        "hls_csim_acc_10k_pct": 87.77,
+        "cycles_measured": 50636,
+        "wns_4ns_ns": "NOT RUN (deferred to Stage 14)",
+        "meets_250mhz": "NOT RUN (deferred to Stage 14)",
+        "wns_3p7ns_ns": "NOT RUN (deferred to Stage 14)",
+        "own_best_clock_ns": "NOT RUN (deferred to Stage 14)",
+        "wall_clock_us_est": "NOT RUN (deferred to Stage 14)",
+        "resources_postsynth_4ns": "53,157 LUT / 39,776 FF / 208 BRAM / 111 DSP (unplaced synth_design; post-route NOT RUN (deferred to Stage 14))"
+      }
+    ]
+  }
+}

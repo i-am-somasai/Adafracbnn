@@ -13,6 +13,7 @@ if REPO_ROOT not in sys.path:
 import model.fracbnn_cifar10 as m  # noqa: E402
 from scripts.eval_full_test import (  # noqa: E402
     _load_json_by_seed,
+    _make_tile_t030_spec,
     _make_tile_t045_spec,
     evaluate_loader,
     load_model_strict,
@@ -163,8 +164,13 @@ def test_tile_loader_does_not_match_wrong_seed_or_target(tmp_path):
     for seed in (42, 43, 44):
         spec = _make_tile_t045_spec(str(tmp_path), seed)
         assert spec["seed"] == seed
-        assert spec["checkpoint"].endswith(f"seed{seed}.pt")
-        assert spec["results_json"].endswith(f"seed{seed}.json")
+        assert spec["checkpoint"].endswith(f"t0.45_seed{seed}.pt")
+        assert spec["results_json"].endswith(f"t0.45_seed{seed}.json")
+
+    spec30 = _make_tile_t030_spec(str(tmp_path), 42)
+    assert spec30["name"] == "adaptive-pg-kd-tile-t0.30-seed42"
+    assert spec30["checkpoint"].endswith("t0.30_seed42.pt")
+    assert spec30["results_json"].endswith("t0.30_seed42.json")
 
     with pytest.raises(FileNotFoundError):
         _load_json_by_seed(str(tmp_path), "results_adaptive-pg-kd_tile_t0.45", expected_seed=45, tile_gates=True, target_active_cycles=0.45)

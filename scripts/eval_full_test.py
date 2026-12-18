@@ -282,22 +282,24 @@ def _load_json_by_seed(
     return matches[0]
 
 
-def _make_tile_t045_spec(artifacts_dir, seed):
-    """Construct a strict tile-gated evaluation spec matching seed and target_active_cycles=0.45."""
+def _make_tile_spec(artifacts_dir, target_tag, seed, target_active_cycles):
+    """Construct a strict tile-gated evaluation spec matching target_tag, seed, and target_active_cycles."""
+    prefix = f"results_adaptive-pg-kd_tile_{target_tag}"
     json_path, json_data = _load_json_by_seed(
         artifacts_dir,
-        "results_adaptive-pg-kd_tile_t0.45",
+        prefix,
         expected_seed=seed,
         tile_gates=True,
-        target_active_cycles=0.45,
+        target_active_cycles=target_active_cycles,
+    )
+    ckpt_path = os.path.join(
+        artifacts_dir, f"model_adaptive-pg-kd_tile_{target_tag}_seed{seed}.pt"
     )
     return {
-        "name": f"adaptive-pg-kd-tile-t0.45-seed{seed}",
+        "name": f"adaptive-pg-kd-tile-{target_tag}-seed{seed}",
         "arch": "adaptive-pg-kd",
         "seed": json_data.get("seed"),
-        "checkpoint": os.path.join(
-            artifacts_dir, f"model_adaptive-pg-kd_tile_t0.45_seed{seed}.pt"
-        ),
+        "checkpoint": ckpt_path,
         "results_json": json_path,
         "normalize_inputs": False,
         "collect_pg": True,
@@ -307,6 +309,16 @@ def _make_tile_t045_spec(artifacts_dir, seed):
         "repro_target": float(json_data["final_test_accuracy"]),
         "repro_tol": 0.05,
     }
+
+
+def _make_tile_t045_spec(artifacts_dir, seed):
+    """Construct a strict tile-gated evaluation spec matching seed and target_active_cycles=0.45."""
+    return _make_tile_spec(artifacts_dir, "t0.45", seed, 0.45)
+
+
+def _make_tile_t030_spec(artifacts_dir, seed):
+    """Construct a strict tile-gated evaluation spec matching seed and target_active_cycles=0.30."""
+    return _make_tile_spec(artifacts_dir, "t0.30", seed, 0.30)
 
 
 def build_default_specs(artifacts_dir):
@@ -420,6 +432,7 @@ def build_default_specs(artifacts_dir):
         _make_tile_t045_spec(artifacts_dir, 42),
         _make_tile_t045_spec(artifacts_dir, 43),
         _make_tile_t045_spec(artifacts_dir, 44),
+        _make_tile_t030_spec(artifacts_dir, 42),
     ]
 
 
