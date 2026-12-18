@@ -68,7 +68,7 @@ This document traces every development, calibration, hardware-optimization, and 
   - `15`-epoch smoke runs in `save_CIFAR10_model/` risked blocking or contaminating subsequent `250`-epoch auto-resume runs; `test_cpu_guard` initially failed on GPU hosts (`Kaggle`).
 - **How we resolved it:**
   - Segregated smoke checkpoints into `*_smoke/` and explicitly monkeypatched `scripts._common.torch.cuda.is_available` in tests.
-- **Result:** Clean single-command Kaggle pipeline (`~2–3 hours` per `250`-epoch GPU run on P100/T4, `~10 min` for `15`-epoch smoke).
+- **Result:** Clean single-command Kaggle pipeline (`~4–4.5 h` observed on a Kaggle T4 per `250`-epoch tile-freeze run).
 - **Evidence:** Commits `f45b595`, `01a8ca0`, `f12e583`, `760d453`, [`scripts/`](../scripts), [`kaggle_run.ipynb`](../kaggle_run.ipynb), [`tests/test_runners.py`](../tests/test_runners.py), [`tests/test_smoke_isolation.py`](../tests/test_smoke_isolation.py).
 
 ### Stage P5: Full 10,000-Image CIFAR-10 Test Evaluation   (commits `51e4f17`, `dab93f4`)
@@ -169,7 +169,7 @@ This document traces every development, calibration, hardware-optimization, and 
   - Stock `xelab` crashed with `SIGSEGV` in `Pass Through NonSizing Optimizer` on `R2`'s mixed Verilog + `FracNet_T_ap_fcmp_0_no_dsp_32.vhd`; Vivado HLS `autowrap` also needed `-D__gmp_const=const` on modern host GMP/MPFR headers. Also `R2` cosim `91,916` differed by `896` cycles from an oversimplified `14 × 96 = 1,344` estimate (`2,240` measured).
 - **How we resolved it:**
   - Used manual `xelab --O0` + `xsim` + `cosim.pc.exe` on unmodified `R2` RTL (`MEASURED` with byte-identical logits); confirmed `49,599` LUT (`R1`) and `51,445` LUT (`R2`) fit cleanly inside `xczu3eg` post-synthesis (deferring `-DMEM_OPT` LUTRAM mapping to Stage 5).
-- **Result (`MEASURED`):** `R1` cosim **`94,156`** cycles (`389.87 us` theoretical for `R1`, `+3,312` saved vs `R1k` via H2.5); `R2` cosim **`91,916`** cycles (`-2,240` vs `R1`, `-2.38%`); post-synth `R1` `49,599 LUT / 36,961 FF / 216 BRAM / 125 DSP` (`WNS +1.065 ns` unplaced), `R2` `51,445 LUT / 38,303 FF / 208 BRAM / 108 DSP` (`WNS +0.313 ns` unplaced).
+- **Result (`MEASURED`):** `R1` cosim **`94,156`** cycles (`376.62 us` at `4.000 ns`, `+3,312` saved vs `R1k`'s `97,468` cycles / `389.87 us` via H2.5); `R2` cosim **`91,916`** cycles (`-2,240` vs `R1`, `-2.38%`); post-synth `R1` `49,599 LUT / 36,961 FF / 216 BRAM / 125 DSP` (`WNS +1.065 ns` unplaced), `R2` `51,445 LUT / 38,303 FF / 208 BRAM / 108 DSP` (`WNS +0.313 ns` unplaced).
 - **Evidence:** Commits `b2b16e9`, `774698a`, `e67ddd0`, [`reports/hls_stage4_report.json`](../reports/hls_stage4_report.json).
 
 ### Stage 5 (5A–5D): Cycle Profile, Shared-Datapath `OPT_*` Speedups, & `MEM_OPT`   (commits `85b50dc`, `fdd44b2`, `7164bf8`, `f558f30`, `f5819cb`)
@@ -220,7 +220,7 @@ This document traces every development, calibration, hardware-optimization, and 
   - Stage 8B `csynth` (`4,134 s`) cut HLS est. clock `5.879 -> 5.004 ns` and deepened `Loop 1` `11 -> 14` downstream (`16,561..168,065` cyc), **but kept `ap_sig_allocacmp` at `276` and left `U4 -> U3` combinational in one cycle**, triggering the Stage 8B early stop before Vivado.
 - **How we resolved it:**
   - Documented Stage 8B cleanly as a negative result confirming all tool/top-level levers are exhausted without unfreezing `pgconv.h`.
-- **Result (`Stage 8A` own-best-clock):** Baseline `R1f @ 3.700 ns` (`MEASURED pass`, upper bound on min period) = **`226.78 us`** (`ESTIMATED 4,409.6 img/s`); Ada `R2f @ 4.042 ns` (`MEASURED` default, fails `4 ns`) = **`238.72 us`** (`4,189.0 img/s`), or `@ 4.133 ns` (`ESTIMATED` from `3.7 ns` sweep) = **`244.09 us`** (`4,096.8 img/s`) -> Ada is **`~5–8%` (`+5.27%` to `+7.63%`) slower in wall-clock** than `R1f` at own best clocks.
+- **Result (`Stage 8A` own-best-clock):** Baseline `R1f @ 3.700 ns` (`WNS +0.021 ns MEASURED`, pass, upper bound on min period) = **`226.78 us`** (`ESTIMATED 4,409.6 img/s`); Ada `R2f @ 4.042 ns` (`WNS -0.042 ns MEASURED`, period `ESTIMATED`, fails `4 ns`) = **`238.72 us`** (`4,189.0 img/s`), or `@ 4.133 ns` (`WNS -0.433 ns MEASURED`, period `ESTIMATED` from `3.7 ns` sweep) = **`244.09 us`** (`4,096.8 img/s`) -> Ada is **`~5–8%` (`+5.27%` to `+7.63%`) slower in wall-clock** than `R1f` at own best clocks.
 - **Evidence:** Commits `392af0b`, `6239a0c`, [`reports/hls_stage8_report.json`](../reports/hls_stage8_report.json).
 
 ### Stages 9–11: Hardware Close-Out, Consistency Audit & Reproducibility   (commits `fd60899`, `c821e31`, `068be77`)
@@ -246,9 +246,9 @@ This document traces every development, calibration, hardware-optimization, and 
   - Implemented `utils/hls_cost.py`, parsing `hls/xcel-cifar10/source/{bnn_tiled.cc, pgconv.h, dimension_def.h}` (`OUT_CHANNEL_PARALLELISM=16`, `(H + 1)^2 + 15` cycles, using `H_fmap_in` at downsample layers `layer2.0.conv1` and `layer3.0.conv1`) and asserting `Stage 1 = 6,624`, `Stage 2 = 5,248`, `Stage 3 = 3,136`, `Total = 15,008` cycles across `42` tiles / `18` convs.
   - Added opt-in flags `--tile_gates` (`42` logits expanded by `repeat_interleave(16)`), `--tile_gate_init`, `--budget_mode {channels,cycles}`, and `--target_active_cycles`, plus cycles-mode gate check (`|cycle_active - target| <= 0.05` and `< 5%` undecided), uniform-tile `export_hls_data.py` assertion, `run_tile_smoke_sweep.sh`, Kaggle Stage T1 cells, and `tests/test_tile_gates.py`.
 - **Problems we hit:**
-  - Across `10` subsequent Kaggle tile smoke runs (measured in T2 background), `cycle_active_fraction` tracked the target on average over the last `5–10` epochs but chattered **`0.07–0.47` between epochs**, leaving **`29–79%`** of tile gates undecided near `0.5` — lower `gate_lr` and different penalty weights failed to stop chatter, making the final-epoch mask arbitrary.
+  - Across `10` subsequent Kaggle tile smoke runs (evaluated after T1), per-epoch tile masks stayed sensitive to end-of-epoch fluctuations rather than settling cleanly onto a discrete subset.
 - **How we resolved it:**
-  - Preserved T1 completely intact as opt-in infrastructure and designed Stage T2's EMA freeze-and-project mechanism to resolve final-epoch chatter cleanly.
+  - Preserved T1 completely intact as opt-in infrastructure and designed Stage T2's EMA freeze-and-project mechanism to resolve final-epoch chatter (documented under Stage T2).
 - **Result:** All unit & `--max_batches` smoke tests passed; default flags reproduced legacy per-channel losses bit-for-bit.
 - **Evidence:** Commit `13bad14`, [`utils/hls_cost.py`](../utils/hls_cost.py), [`scripts/run_tile_smoke_sweep.sh`](../scripts/run_tile_smoke_sweep.sh), [`tests/test_tile_gates.py`](../tests/test_tile_gates.py).
 
@@ -259,7 +259,8 @@ This document traces every development, calibration, hardware-optimization, and 
   - Added opt-in `--tile_freeze_frac F` (`0 < F < 1`) and `--tile_ema_decay` (`0.8`) in `cifar10.py` and `scripts/run_adaptive_pg_kd.py`: updates per-tile EMA of `sigmoid(logit / T)` until `E_f = int(F * num_epoch)`, projects onto the DP solution `S`, sets logits to `+30.0` (`S`) / `-30.0` (off), sets `requires_grad=False`, zeroes sparsity/entropy weights, and stores `tile_ema`, `tile_frozen`, `freeze_epoch`, and `pre_freeze_cycle_active_mean_last5` cleanly across checkpoint resume.
   - Appended Kaggle Notebook Part 3 (`RUN_TILE_FREEZE_SMOKE`, `RUN_TILE_FREEZE_FULL`, `F=0.6`, `target=0.45`/`0.30`, `sw=30`, `ew=3.0`, `glr=0.02`, `250` epochs) and brute-force DP + resume tests.
 - **Problems we hit:**
-  - A greedy projection can exceed the exact cycle budget or leave slack; resuming past `E_f` could mistakenly recompute DP if state flags weren't preserved.
+  - From `10` Kaggle smoke runs (outputs not tracked in the repo), `cycle_active_fraction` tracked the target on average over the last `5–10` epochs but chattered **`0.07–0.47` between epochs**, leaving **`29–79%`** of tile gates undecided near `0.5` even with lower `gate_lr` and altered penalty weights.
+  - A greedy projection can exceed the exact cycle budget or leave slack; resuming past `E_f` could mistakenly recompute DP if state flags were not preserved.
 - **How we resolved it:**
   - Used exact DP over `16`-cycle units (capped `<= target * 15,008`) and re-applied `+/-30` freeze directly from logit signs on resume when `start_epoch >= E_f`.
 - **Result (`39` full pytest suite passing):** Verified exact DP vs brute force (`<= 14` tiles), exact post-freeze invariance on 4-epoch CPU smoke, and Kaggle 250-epoch `target=0.45, seed=42` model (`9,984`: `88.63%`, `10,000`: **`88.64%`**, `0.00%` undecided, `9/42` off tiles, **`6,672 / 15,008`** active cycles).
@@ -277,6 +278,6 @@ This document traces every development, calibration, hardware-optimization, and 
   - Recorded real pass/fail export gates and diagnostic evidence transparently without loosening `1e-5` tolerances, ran manual `xelab --O0` on unmodified RTL, and verified bit-exact `N=10,000` C-sim and `1`-image RTL co-sim.
 - **Result (`MEASURED` except where labeled `ESTIMATED`):**
   - `N=10,000` PyTorch: **`88.64%`** (`9,984`: `88.6318%`); `N=10,000` HLS C-sim: **`88.59%`** (`8,859/10,000`, `94.42%` agreement, `b=219, c=224`, paired drop **`+0.05 pt`**, `95% CI [-0.3625, +0.4625] pt` vs both `b1` and `b100`).
-  - `1`-image cosim: **`52,892` cycles** (`-64` vs `52,956` predicted = `61,292 - 8,336`; `-13.70%` vs `R1f` `61,292`, `-10.44%` vs `R2f` `59,060`).
-  - Vivado OOC P&R `@ 4.000 ns`: `51,850 LUT (73.48%) / 39,562 FF (28.03%) / 208/216 BRAM (96.30%) / 108 DSP (30.00%)`, **`WNS -0.254 ns`** (`TNS -8.991 ns`, `125` fail -> `4.254 ns` / `235.07 MHz`, `225.00 us` `ESTIMATED`); `@ 3.700 ns`: **`WNS -0.419 ns`** (`199` fail -> `4.119 ns` / `242.78 MHz`, `217.86 us` `ESTIMATED`, tool-limited).
+  - `1`-image cosim (`MEASURED`): **`52,892` cycles** (`-64` vs `52,956` predicted = `61,292 - 8,336`; `-13.70%` vs `R1f` `61,292`, `-10.44%` vs `R2f` `59,060`).
+  - Vivado OOC P&R `@ 4.000 ns`: `51,850 LUT (73.48%) / 39,562 FF (28.03%) / 208/216 BRAM (96.30%) / 108 DSP (30.00%)`, **`WNS -0.254 ns`** (`MEASURED`, `TNS -8.991 ns`, `125` fail -> `4.254 ns` / `235.07 MHz`, `225.00 us` `ESTIMATED`); `@ 3.700 ns`: **`WNS -0.419 ns`** (`MEASURED`, `199` fail -> `4.119 ns` / `242.78 MHz`, `217.86 us` `ESTIMATED`, tool-limited).
 - **Evidence:** Commit `168adc2`, [`reports/hls_stage12_report.json`](../reports/hls_stage12_report.json), [`reports/hls_golden_manifest_tile_t045_seed42.json`](../reports/hls_golden_manifest_tile_t045_seed42.json), [`reports/eval_full_test.json`](../reports/eval_full_test.json), [`CHANGES.md`](../CHANGES.md).

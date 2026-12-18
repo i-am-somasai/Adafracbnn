@@ -87,12 +87,12 @@ Every row below produces logits byte-identical (`cmp -s`) to the Stage 1/3 C-sim
 
 ### 4B. Own-Best-Clock Wall-Clock Comparison (`Stage 8A`, Source: [`reports/hls_stage7_report.json`](hls_stage7_report.json))
 
-| Row | `MEASURED` Cycles | Clock Period (`ns`) | Period Status | Wall-Clock Latency | `ESTIMATED` `img/s` | Comparison vs `R1f` |
+| Row | `MEASURED` Cycles | Own Best Period (`ns`) | Period Status (`WNS MEASURED; period = target - WNS, ESTIMATED`) | Wall-Clock Latency | `ESTIMATED` `img/s` | Comparison vs `R1f` |
 | :--- | ---: | ---: | :--- | ---: | ---: | :--- |
-| **`R1k`** *(official-equiv)* | `97,468` | `3.700` | `MEASURED` pass *(upper bound on min period, not Fmax)* | `360.63 us` | `2,772.9` | — |
-| **`R1f`** *(Baseline + 3 OPTs)* | `61,292` | `3.700` | `MEASURED` pass *(upper bound on min period, not Fmax)* | **`226.78 us`** | `4,409.6` | `1.590x` vs `R1k` @ `3.700 ns` |
-| **`R2f`** *(Ada, default flow)* | `59,060` | `4.042` | `MEASURED` (`4.000 - (-0.042)`, fails `4.000 ns`) | **`238.72 us`** | `4,189.0` | **`+5.27%` slower** than `R1f` @ `3.700 ns` (`-2.63%` vs `R1f` @ `4.000 ns` `245.17 us`) |
-| **`R2f`** *(Ada, `3.700 ns` sweep est.)* | `59,060` | `4.133` | `ESTIMATED` (`3.700 - (-0.433)`, tool-limited) | **`244.09 us`** | `4,096.8` | **`+7.63%` slower** than `R1f` @ `3.700 ns` (`-0.44%` vs `R1f` @ `4.000 ns` `245.17 us`) |
+| **`R1k`** *(official-equiv)* | `97,468` | `3.700` | `WNS +0.049 ns MEASURED` pass *(upper bound on min period, not Fmax)* | `360.63 us` | `2,772.9` | — |
+| **`R1f`** *(Baseline + 3 OPTs)* | `61,292` | `3.700` | `WNS +0.021 ns MEASURED` pass *(upper bound on min period, not Fmax)* | **`226.78 us`** | `4,409.6` | `1.590x` vs `R1k` @ `3.700 ns` |
+| **`R2f`** *(Ada, default flow)* | `59,060` | `4.042` | `WNS -0.042 ns MEASURED`; `period = 4.000 - (-0.042)` `ESTIMATED` *(fails `4.000 ns`)* | **`238.72 us`** | `4,189.0` | **`+5.27%` slower** than `R1f` @ `3.700 ns` (`-2.63%` vs `R1f` @ `4.000 ns` `245.17 us`) |
+| **`R2f`** *(Ada, `3.700 ns` sweep est.)* | `59,060` | `4.133` | `WNS -0.433 ns MEASURED`; `period = 3.700 - (-0.433)` `ESTIMATED` *(tool-limited)* | **`244.09 us`** | `4,096.8` | **`+7.63%` slower** than `R1f` @ `3.700 ns` (`-0.44%` vs `R1f` @ `4.000 ns` `245.17 us`) |
 
 - **Ada `R2f` P&R noise band (five `MEASURED` runs, single-run variance `~ +/-0.1 to 0.2 ns`):** `-0.042 ns` (`R2f` default, Stage 6C), `-0.138 ns` (`7B` Flow 2), `-0.211 ns` (`7B` Flow 1), `-0.241 ns` (`7D` `R2f_reg`), `-0.433 ns` (`7C` `3.700 ns` sweep).
 
