@@ -1,0 +1,156 @@
+{
+  "stage": "Stage 13: critical-path diagnosis and P&R strategy sweep (no design edits)",
+  "device": "xczu3eg-sbva484-1-e",
+  "clock_constraint_ns": 4.0,
+  "mode": "out_of_context",
+  "honesty_scope": "Diagnostic read of existing Stage 6/7/12 timing reports and two Vivado 2019.2 OOC P&R directive runs from existing R2f_tile045 post_synth.dcp. No HLS/C++ source edits. No physical board measurements (NOT AVAILABLE).",
+  "root_cause": {
+    "summary": "Under -DSTATIC_GATES, removing pgconv.h:126 runtime PG multiply/compare collapses Loop 1 pipeline depth (14 -> 11), causing Vivado HLS to chain BRAM read (msb_fmap_*) through two un-registered 33:1 LUT/MUXF multiplexers (FracNet_T_mux_336cvx_U4 -> U3) for complete-partitioned msb_line_buffer[2][33] into msb_window_buffer within 1 clock cycle (11 logic levels).",
+    "bram_output_register_status": "FracNet_T_msb_fmadaE_ram (R2f/R2f_tile045) and FracNet_T_msb_fmaddE_ram (R1f) are identical 1-cycle synchronous RAMB36/RAMB18 reads (q0 <= ram[addr0], DOA_REG=0, DOB_REG=0, read latency=1 cycle, CLKARDCLK->DOUTADOUT ~0.966-0.993 ns).",
+    "why_r1f_avoids_path": "R1f retains the runtime threshold multiply/compare (pgconv.h:126), forcing a 14-stage pipeline in binary_conv3x3_tile where U4->U3 is separated by pipeline registers; R1f worst path is a 1-level LUT6 control signal (WNS +0.064 ns, 4.9% logic / 95.1% route).",
+    "critical_paths_compared_4ns_default": [
+      {
+        "row": "R1f (Baseline + 3 OPTs)",
+        "wns_ns": 0.064,
+        "tns_ns": 0.0,
+        "failing_endpoints": 0,
+        "source": "grp_binary_conv3x3_tile_fu_5832/icmp_ln97_reg_18408_pp0_iter11_reg_reg[0]/C",
+        "destination": "grp_binary_conv3x3_tile_fu_5832/ap_phi_reg_pp0_iter13_p_040_3_0_reg_5216_reg[1]/D",
+        "logic_levels": "1 (LUT6=1)",
+        "data_path_delay_ns": 3.917,
+        "logic_pct": 4.927,
+        "route_pct": 95.073,
+        "key_fanouts": [
+          "icmp_ln97_reg: fo=193"
+        ]
+      },
+      {
+        "row": "R2f (Old Ada seed 42)",
+        "wns_ns": -0.042,
+        "tns_ns": -0.142,
+        "failing_endpoints": 5,
+        "source": "msb_fmap_1_V_U/FracNet_T_msb_fmadaE_ram_U/ram_reg_0/CLKARDCLK",
+        "destination": "grp_binary_conv3x3_tile_fu_7195/msb_window_buffer_0_5_reg_14929_reg[8]/D",
+        "logic_levels": "11 (LUT5=1 LUT6=5 MUXF7=3 MUXF8=2)",
+        "data_path_delay_ns": 3.977,
+        "logic_pct": 45.311,
+        "route_pct": 54.689,
+        "key_fanouts": [
+          "msb_inputs_V_q0[8]: fo=53",
+          "msb_line_buffer_0_0_fu_7533_p35[8]: fo=52"
+        ]
+      },
+      {
+        "row": "R2f_tile045 (Default)",
+        "wns_ns": -0.254,
+        "tns_ns": -8.991,
+        "failing_endpoints": 125,
+        "source": "msb_fmap_1_V_U/FracNet_T_msb_fmadaE_ram_U/ram_reg_2/CLKARDCLK",
+        "destination": "grp_binary_conv3x3_tile_fu_7181/msb_window_buffer_0_1_fu_496_reg[41]/D",
+        "logic_levels": "11 (LUT5=2 LUT6=4 MUXF7=3 MUXF8=2)",
+        "data_path_delay_ns": 4.191,
+        "logic_pct": 42.209,
+        "route_pct": 57.791,
+        "key_fanouts": [
+          "msb_inputs_V_q0[41]: fo=53",
+          "msb_line_buffer_0_0_fu_7533_p35[41]: fo=52"
+        ]
+      }
+    ]
+  },
+  "r2f_tile045_strategy_wns_table_4ns": [
+    {
+      "strategy": "Default (opt -> place -> phys_opt -> route)",
+      "label": "MEASURED (Stage 12 OOC P&R)",
+      "wns_ns": -0.254,
+      "tns_ns": -8.991,
+      "failing_endpoints": 125,
+      "total_endpoints": 89017,
+      "whs_ns": 0.019,
+      "meets_250mhz": false,
+      "clb_luts": 51850,
+      "ff": 39562,
+      "bram_tile": 208,
+      "dsp": 108,
+      "congestion_gt_5": "None",
+      "log_path": "~/hls_scratch/logs/stage12_R2f_tile045_4ns_vivado_pnr.log"
+    },
+    {
+      "strategy": "Explore (place Explore -> phys_opt AggressiveExplore -> route Explore)",
+      "label": "MEASURED (Stage 13 OOC P&R)",
+      "duration_s_approx": 1080,
+      "wns_ns": -0.047,
+      "tns_ns": -0.366,
+      "failing_endpoints": 16,
+      "total_endpoints": 89057,
+      "whs_ns": 0.039,
+      "meets_250mhz": false,
+      "clb_luts": 51885,
+      "ff": 39582,
+      "bram_tile": 208,
+      "dsp": 108,
+      "data_path_delay_ns": 3.984,
+      "logic_levels": "11 (LUT5=2 LUT6=4 MUXF7=3 MUXF8=2)",
+      "key_fanouts": [
+        "msb_inputs_V_q0[44]: fo=17",
+        "msb_line_buffer_0_0_fu_7533_p35[44]: fo=52"
+      ],
+      "congestion_gt_5": "None",
+      "log_path": "~/hls_scratch/logs/stage13_R2f_tile045_4ns_explore_pnr.log"
+    },
+    {
+      "strategy": "ExtraTimingOpt (place ExtraTimingOpt -> phys_opt Explore -> route Explore)",
+      "label": "MEASURED (Stage 13 OOC P&R)",
+      "duration_s_approx": 1560,
+      "wns_ns": -0.003,
+      "tns_ns": -0.003,
+      "failing_endpoints": 1,
+      "total_endpoints": 88984,
+      "whs_ns": 0.024,
+      "meets_250mhz": false,
+      "clb_luts": 51886,
+      "ff": 39544,
+      "bram_tile": 208,
+      "dsp": 108,
+      "data_path_delay_ns": 3.938,
+      "logic_levels": "11 (LUT5=2 LUT6=4 MUXF7=3 MUXF8=2)",
+      "key_fanouts": [
+        "msb_inputs_V_q0[11]: fo=53",
+        "msb_line_buffer_0_0_fu_7533_p35[11]: fo=52"
+      ],
+      "congestion_gt_5": "None",
+      "log_path": "~/hls_scratch/logs/stage13_R2f_tile045_4ns_extratiming_pnr.log"
+    }
+  ],
+  "r2f_tile045_strategy_wns_spread_ns": 0.251,
+  "four_fix_options": [
+    {
+      "option": "1. OPT_LB_PART (partition msb_line_buffer dim=1 + bind RAM_2P_LUTRAM)",
+      "mechanism": "Change ARRAY_PARTITION variable=msb_line_buffer from complete dim=0 to complete dim=1 and bind the two 33-entry arrays to RAM_2P_LUTRAM, eliminating both 33:1 LUT/MUXF mux trees (U4 -> U3).",
+      "predicted_cycle_cost": "0 cycles (ESTIMATED, if HLS maintains II=1 over Loop 1)",
+      "predicted_bram_delta": "0 tiles",
+      "status": "Selected for Stage 14 testing behind default-OFF -DOPT_LB_PART."
+    },
+    {
+      "option": "2. Pipeline/register split inside binary_conv3x3_tile (unfreeze pgconv.h)",
+      "mechanism": "Explicitly break U4 -> U3 across pipeline stages inside binary_conv3x3_tile.",
+      "predicted_cycle_cost": "+0 to +78 cycles (+0 to +1 cycle per tile call, ESTIMATED)",
+      "predicted_bram_delta": "0 tiles",
+      "status": "Alternative if Option 1 hits II>1 or fails timing."
+    },
+    {
+      "option": "3. BRAM output register on msb_fmap (OPT_MSB_REG) + internal tile split",
+      "mechanism": "Combine RAM_2P_BRAM latency=2 (DOA_REG=1) with an internal split of U4->U3 (OPT_MSB_REG alone in Stage 7D stayed combinational after q0_t1 -> WNS -0.241 ns).",
+      "predicted_cycle_cost": "+0 to +78 cycles (ESTIMATED)",
+      "predicted_bram_delta": "0 tiles",
+      "status": "Deferred unless Option 1 leaves BRAM read on critical path."
+    },
+    {
+      "option": "4. Accept achievable clock target (<250 MHz, e.g. 235-245 MHz)",
+      "mechanism": "Keep RTL frozen and operate at tool-limited P&R clock (e.g. 4.254 ns Default / 4.003 ns ExtraTimingOpt).",
+      "predicted_cycle_cost": "0 cycles",
+      "predicted_bram_delta": "0 tiles",
+      "status": "Fallback with zero code edits."
+    }
+  ]
+}

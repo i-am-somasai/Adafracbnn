@@ -402,5 +402,19 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `1`-image `xsim` cosim (`281 s`, manual `xelab --O0` fallback): **`50,636` cycles `MEASURED`** (`-128` vs predicted `50,764 = 61,292 - 10,528`; `-17.39%` vs `R1f`, `-14.26%` vs `R2f`, `-4.27%` vs `R2f_tile045`), RTL vs C-sim image `0` logits byte-identical (`sha256: c2c52ecf...`).
   - Vivado `2019.2` OOC `synth_design` (`758 s`, `4.000 ns`, unplaced): **`53,157 LUT (75.34%) / 39,776 FF (28.19%) / 208/216 BRAM (96.30%) / 111 DSP (30.83%)`**, unplaced `WNS +0.517 ns` (`0` fail). Post-route P&R at `4.000 ns` and `3.700 ns`: **`NOT RUN (deferred to Stage 14)`**. Board metrics: **`NOT AVAILABLE`**.
 
+## Commit 51: Stage 13: critical-path diagnosis and P&R strategy sweep (`reports/hls_stage13_report.json`, `CHANGES.md`)
+- **Root cause (no source edits):** Under `-DSTATIC_GATES`, removing `pgconv.h:126`'s runtime PG multiply/compare collapses `binary_conv3x3_tile` `Loop 1` pipeline depth (`14 -> 11`), letting HLS chain the 1-cycle synchronous BRAM read (`FracNet_T_msb_fmadaE_ram`, `DOA_REG=0`, `DOB_REG=0`, `CLKARDCLK->DOUTADOUT ~0.97–0.99 ns`, identical to `R1f`'s `msb_fmaddE`) through both `33:1` LUT/MUXF multiplexers (`FracNet_T_mux_336cvx_U4` -> `U3`) of complete-partitioned `msb_line_buffer[2][33]` into `msb_window_buffer` in a single cycle (`11` logic levels, fanout `53` at `msb_inputs_V_q0` and `52` at `msb_line_buffer_0_0_fu_7533_p35`). By contrast, `R1f`'s `14`-stage pipeline registers separate `U4 -> U3`, leaving `R1f`'s critical path on a `1`-level `LUT6` (`WNS +0.064 ns`, `fo=193`).
+- **`R2f_tile045` OOC P&R Strategy WNS Table (`4.000 ns`, `MEASURED` from `post_synth.dcp`):**
+  - `Default` (Stage 12): `WNS = -0.254 ns`, `TNS = -8.991 ns`, `125` fail (`51,850` LUT / `39,562` FF / `208` BRAM / `108` DSP).
+  - `Explore` (`place Explore -> phys AggressiveExplore -> route Explore`): `WNS = -0.047 ns`, `TNS = -0.366 ns`, `16` fail (`51,885` LUT / `39,582` FF / `208` BRAM / `108` DSP, `WHS = +0.039 ns`, congestion `None > 5`).
+  - `ExtraTimingOpt` (`place ExtraTimingOpt -> phys Explore -> route Explore`): **`WNS = -0.003 ns`**, `TNS = -0.003 ns`, **`1` failing endpoint** (`51,886` LUT / `39,544` FF / `208` BRAM / `108` DSP, `WHS = +0.024 ns`, congestion `None > 5`).
+  - Single-design strategy spread across `3` P&R directives: **`-0.254 ns` to `-0.003 ns`** (`0.251 ns` spread).
+- **Four minimal fix options recorded (`reports/hls_stage13_report.json`):**
+  1. `-DOPT_LB_PART` (partition `msb_line_buffer` `dim=1` + bind `RAM_2P_LUTRAM`, eliminating `U4/U3` `33:1` muxes; predicted `+0` cycles `ESTIMATED` if `II=1` holds, `+0` BRAM — selected for Stage 14).
+  2. Register/split `U4 -> U3` inside `binary_conv3x3_tile` (`+0` to `+78` cycles `ESTIMATED`, `+0` BRAM).
+  3. Combine `OPT_MSB_REG` (`DOA_REG=1`, `latency=2`) with an internal `U4 -> U3` split (`+0` to `+78` cycles `ESTIMATED`).
+  4. Lower target clock to tool-limited period (`< 250 MHz`, `0` cycles, no code edits).
+
+
 
 
