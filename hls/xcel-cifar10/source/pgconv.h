@@ -88,7 +88,12 @@ void binary_conv3x3_tile(
 
     uint64 msb_line_buffer[2][WIDTH] = {0};
     uint64 msb_window_buffer[3][3] = {0};
+#ifdef OPT_LB_PART
+#pragma HLS ARRAY_PARTITION variable=msb_line_buffer complete dim=1
+#pragma HLS RESOURCE variable=msb_line_buffer core=RAM_2P_LUTRAM
+#else
 #pragma HLS ARRAY_PARTITION variable=msb_line_buffer complete dim=0
+#endif
 #pragma HLS ARRAY_PARTITION variable=msb_window_buffer complete dim=0
 
     int16 msb_partial_out_feature[OUT_CHANNEL_PARALLELISM] = {0};
