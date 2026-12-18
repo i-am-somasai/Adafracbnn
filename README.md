@@ -5,8 +5,8 @@
 > [!IMPORTANT]
 > **What IS and IS NOT Claimed**
 > - **No physical board run exists (`NOT AVAILABLE`).** No bitstream was generated and no power or wall-clock board measurement was taken on an Ultra96-V2.
-> - **What hardware numbers represent:** All hardware metrics come from Vivado HLS `2019.2` C-simulation (`N = 10,000`), `1`-image `xsim` C/RTL co-simulation (`MEASURED` cycle counts), and Vivado `2019.2` **out-of-context (OOC)** synthesis and place-and-route (`MEASURED` resource counts and WNS without an AXI/PS shell). Throughput (`img/s`) and latency (`us = cycles * period`) are **ESTIMATED**.
-> - **Single-seed hardware flows:** Hardware exports and P&R were executed on **Ada-KD seed 42** and **Tile freeze-and-project `t=0.45` seed 42** (**Ada-KD seeds 43 and 44** were evaluated in PyTorch across 10,000 images, not synthesized).
+> - **What hardware numbers represent:** All hardware metrics come from Vivado HLS `2019.2` C-simulation (`N = 10,000`), `1`-image and `6`-image `xsim` C/RTL co-simulation (`MEASURED` cycle counts), and Vivado `2019.2` **out-of-context (OOC)** synthesis and place-and-route (`MEASURED` resource counts and WNS without an AXI/PS shell). Throughput (`img/s`) and latency (`us = cycles * period`) are **ESTIMATED** on runs that met their target clock.
+> - **Seed coverage:** Three seeds (`42, 43, 44`) were evaluated in PyTorch (`9,984`/`10,000`) and `N=10,000` C-sim for `tile t=0.45` (`88.74% ± 0.24%` PT), and three seeds in PyTorch for `Ada-KD`. Full `csynth`/cosim/OOC P&R flows were executed on **Ada-KD seed 42**, **Tile `t=0.45` seed 42**, and **Tile `t=0.30` seed 42** (`t=0.30` remains single-seed; `t=0.45` seeds `43/44` cycles are `ESTIMATED`).
 > - **Cost-aware projected masks:** Tile-gated models use a cost-aware projected mask derived from a calibrated HLS LSB-cycle cost budget (`utils/hls_cost.py`) and an exact `0/1` knapsack projection freeze (`--tile_freeze_frac`), rather than unrestricted per-channel gating.
 
 ---
@@ -34,32 +34,42 @@ flowchart LR
 
 ### Software Accuracy & Gate Budgets (CIFAR-10 Test Set)
 
-PyTorch training loops originally evaluated `9,984` images (`batch_size=128, drop_last=True`), whereas full-dataset evaluation ([`scripts/eval_full_test.py`](scripts/eval_full_test.py)) scores all `10,000` images (`batch_size=100`, and `batch_size=1` where noted). All values below are `MEASURED` from [`reports/eval_full_test.json`](reports/eval_full_test.json) unless labelled `N/A`.
+PyTorch training loops originally evaluated `9,984` images (`batch_size=128, drop_last=True`), whereas full-dataset evaluation ([`scripts/eval_full_test.py`](scripts/eval_full_test.py)) scores all `10,000` images (`batch_size=100`, and `batch_size=1` where noted). All values below are `MEASURED` from [`reports/eval_full_test.json`](reports/eval_full_test.json), [`reports/hls_tile_seeds_report.json`](reports/hls_tile_seeds_report.json), and [`reports/hls_stage12b_report.json`](reports/hls_stage12b_report.json) unless labelled `ESTIMATED` or `N/A`.
 
-| Model | Variant / Seed | Acc (`N=9,984`) | Acc (`N=10,000`) | Active 2-bit Channels | Off 16-ch Tiles | Cycle-Active Fraction | Effective Bits |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| FP32 ResNet-20 Teacher | `teacher` (seed 42) | `92.08%` (`92.0773`) | `92.08%` | N/A (FP32) | N/A | N/A | `32.00` |
-| Published FracBNN | `fracbnn-cifar10.pt` | `89.09%` (`89.0925`) | `89.09%` | runtime PG (`59.62%` sparse) | `0 / 42` | N/A (per-pixel) | runtime PG |
-| Scratch Baseline PG | `binput-pg` | `87.81%` (`87.8105`) | `87.82%` | runtime PG (`48.19%` sparse) | `0 / 42` | N/A (per-pixel) | runtime PG |
-| Ada-PG (no KD) | `adaptive-pg` (seed 42) | `86.29%` (`86.2881`) | `86.29%` | `17.71%` | `13 / 42` | `0.8614` (`12,928/15,008`) | `1.288` |
-| Ada-PG + KD | `adaptive-pg-kd` (seed 42) | `87.16%` (`87.1595`) | `87.16%` | `15.77%` | `14 / 42` | `0.8550` (`12,832/15,008`) | `1.263` |
-| Ada-PG + KD | `adaptive-pg-kd` (seed 43) | `86.93%` (`86.9291`) | `86.93%` | `15.62%` | `7 / 42` | `0.9275` (`13,920/15,008`) | `1.229` |
-| Ada-PG + KD | `adaptive-pg-kd` (seed 44) | `87.04%` (`87.0393`) | `87.05%` | `15.48%` | `17 / 42` | `0.8358` (`12,544/15,008`) | `1.288` |
-| **Tile Freeze (`t=0.45`) + KD** | `tile-t0.45` (seed 42) | `88.63%` (`88.6318`) | `88.64%` | `78.57%` | `9 / 42` | **`0.4446` (`6,672/15,008`)** | `1.662` |
+| Model | Variant / Seed | Acc (`N=9,984`) | Acc (`N=10,000`) | Active 2-bit Channels | Off 16-ch Tiles | Cycle-Active Fraction | Effective Bits | HLS C-Sim `N=10k` / Cycles |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| FP32 ResNet-20 Teacher | `teacher` (seed 42) | `92.08%` (`92.0773`) | `92.08%` | N/A (FP32) | N/A | N/A | `32.00` | N/A |
+| Published FracBNN | `fracbnn-cifar10.pt` | `89.09%` (`89.0925`) | `89.09%` | runtime PG (`59.62%` sparse) | `0 / 42` | N/A (per-pixel) | runtime PG | `88.11%` / `61,292` (`R1f` `MEASURED`) |
+| Scratch Baseline PG | `binput-pg` | `87.81%` (`87.8105`) | `87.82%` | runtime PG (`48.19%` sparse) | `0 / 42` | N/A (per-pixel) | runtime PG | `N/A` |
+| Ada-PG (no KD) | `adaptive-pg` (seed 42) | `86.29%` (`86.2881`) | `86.29%` | `17.71%` | `13 / 42` | `0.8614` (`12,928/15,008`) | `1.288` | `N/A` |
+| Ada-PG + KD | `adaptive-pg-kd` (seed 42) | `87.16%` (`87.1595`) | `87.16%` | `15.77%` | `14 / 42` | `0.8550` (`12,832/15,008`) | `1.263` | `86.51%` / `59,060` (`R2f` `MEASURED`) |
+| Ada-PG + KD | `adaptive-pg-kd` (seed 43) | `86.93%` (`86.9291`) | `86.93%` | `15.62%` | `7 / 42` | `0.9275` (`13,920/15,008`) | `1.229` | `N/A` |
+| Ada-PG + KD | `adaptive-pg-kd` (seed 44) | `87.04%` (`87.0393`) | `87.05%` | `15.48%` | `17 / 42` | `0.8358` (`12,544/15,008`) | `1.288` | `N/A` |
+| **Tile Freeze (`t=0.45`) + KD** | `tile-t0.45` (seed 42) | `88.63%` (`88.6318`) | `88.64%` | `78.57%` | `9 / 42` | **`0.4446` (`6,672/15,008`)** | `1.662` | `88.59%` / `52,892` (`MEASURED`; `52,956` `EST.`) |
+| **Tile Freeze (`t=0.45`) + KD** | `tile-t0.45` (seed 43) | `89.00%` (`89.0024`) | `89.01%` | `71.43%` | `12 / 42` | `0.4371` (`6,560/15,008`) | `1.647` | `89.17%` / `52,844` (`ESTIMATED`) |
+| **Tile Freeze (`t=0.45`) + KD** | `tile-t0.45` (seed 44) | `88.55%` (`88.5517`) | `88.56%` | `64.29%` | `15 / 42` | `0.4456` (`6,688/15,008`) | `1.610` | `88.43%` / `52,972` (`ESTIMATED`) |
+| **Tile Freeze (`t=0.30`) + KD** | `tile-t0.30` (seed 42, 1 seed) | `88.02%` (`88.0208`) | **`88.02%`** | `59.52%` | `17 / 42` | **`0.2985` (`4,480/15,008`)** | `1.493` | **`87.77%`** / `50,636` (`MEASURED`) |
+
+> [!NOTE]
+> **Three-seed `tile-t0.45` summary (`n = 3`, sample sd `ddof = 1`):** PyTorch `10,000`-image accuracy is **`88.74 ± 0.24%`** (`88.7367 ± 0.2401`; `9,984`-image `88.73 ± 0.24%`), HLS `N=10,000` C-sim is **`88.73 ± 0.39%`** (mean paired drop `+0.0133 pt` vs `b1`), and mask-predicted cycles are **`52,924 ± 69.74` `ESTIMATED`** (`csynth`, cosim, and P&R are `NOT AVAILABLE` for seeds `43` and `44`). `tile-t0.30` remains a **single-seed (`seed 42`)** result (`88.02%` PT, `87.77%` C-sim).
 
 ### Hardware Verification Matrix (`xczu3eg-sbva484-1-e`, As-Shipped `FIX_FM_acc<16,9>`, `FIX_WT<12,4>`)
 
-Every row builds with shared-datapath optimizations enabled (`OPT_QPACK`, `OPT_GETIMG`, `OPT_AVGPOOL`) except `R1k`, which keeps the official/original Conv1 LSB pass (`KEEP_CONV1_LSB`) and shared-datapath loops unmodified (`OPT_*` OFF). Board timing and power are `NOT AVAILABLE`.
+All builds enable shared-datapath optimizations (`-DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL`). `R1f`, `R2f_tile045_optlb`, and `R2f_tile030_optlb` are from the equal-effort Stage 14 OOC P&R sweep ([`reports/hls_stage14_report.json`](reports/hls_stage14_report.json)); `R2f` (flag OFF) is included as the historical Stage 6/7 baseline before `-DOPT_LB_PART` ([`reports/hls_stage7_report.json`](reports/hls_stage7_report.json)). Latency is reported **only for runs that MET their target clock** (`cycles × period`, `ESTIMATED`). Board metrics are `NOT AVAILABLE`.
 
-| Row | Weights & Flags | HLS C-Sim Acc (`N=10,000`, vs PT `b1` drop) | MEASURED Cycles (`1`-img Cosim) | OOC WNS @ `4.000 ns` (`MEASURED`) | Own Best Period (`ns`) *(WNS `MEASURED`; period = target - WNS, `ESTIMATED`)* | ESTIMATED Latency (`us` @ Own Period) | LUT / FF / BRAM\_36K / DSP (`4.000 ns` OOC P&R) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`R1k`** (Official-equiv baseline) | Pub FracBNN (`BASELINE_NO_GATE`, `KEEP_CONV1_LSB`) | `88.11%` (`+0.99 pt`, `[+0.50, +1.48]`) | `97,468` | `+0.098 ns` (**PASS**) | `<= 3.700` (`WNS +0.049` `MEASURED`, **PASS**) | `360.63` @ `3.700` (`389.87` @ `4.000`) | `48,749` / `36,922` / `216/216` / `126` |
-| **`R1f`** (Baseline + 3 OPTs) | Pub FracBNN (`BASELINE_NO_GATE`, `OPT_QPACK`, `OPT_GETIMG`, `OPT_AVGPOOL`) | `88.11%` (`+0.99 pt`, `[+0.50, +1.48]`) | `61,292` (`1.590x` vs `R1k`) | `+0.064 ns` (**PASS**) | `<= 3.700` (`WNS +0.021` `MEASURED`, **PASS**) | `226.78` @ `3.700` (`245.17` @ `4.000`) | `50,011` / `38,205` / `216/216` / `126` |
-| **`R2f`** (Channel-gated Ada) | Ada-KD seed 42 (`STATIC_GATES`, 3 `OPT_*`, `14/42` off) | `86.51%` (`+0.63 pt`, `[+0.11, +1.15]`) | `59,060` (`-3.64%` vs `R1f`) | `-0.042 ns` (**FAIL**; `236.24 us` nominal is **HYPOTHETICAL**) | `4.042` (`4.000 - (-0.042)`, `ESTIMATED`) / `4.133` (`3.700 - (-0.433)`, `ESTIMATED`) | `238.72` @ `4.042` / `244.09` @ `4.133` | `51,742` / `39,525` / `208/216` / `108` |
-| **`R2f_tile045`** (Cycle-weighted tile freeze) | Tile `t=0.45` seed 42 (`STATIC_GATES`, 3 `OPT_*`, `9/42` off) | `88.59%` (`+0.05 pt`, `[-0.36, +0.46]`) | **`52,892`** (`-13.70%` vs `R1f`) | `-0.254 ns` (**FAIL**; `211.57 us` nominal is **HYPOTHETICAL**) | `4.254` (`4.000 - (-0.254)`, `ESTIMATED`) / `4.119` (`3.700 - (-0.419)`, `ESTIMATED`) | `225.00` @ `4.254` / `217.86` @ `4.119` | `51,850` / `39,562` / `208/216` / `108` |
+| Row | Weights & Flags | HLS C-Sim Acc (`10k`, drop vs `b1`) | `MEASURED` Cycles (`cosim`) | Best `MET` Period per Directive (`WNS` `MEASURED`) | `ESTIMATED` Latency (`us` @ Best `MET`) | Post-Route Resources (`LUT / FF / BRAM / DSP`) |
+| :--- | :--- | :---: | :---: | :--- | :---: | :--- |
+| **`R1f`** *(Baseline + 3 OPTs)* | Pub FracBNN (`BASELINE_NO_GATE`) | `88.11%` (`+0.99 pt`, `[+0.50, +1.48]`) | `61,292` | `Default`: `3.700` (`+0.021`); `Explore`: `3.700` (`+0.064`); **`ExtraTimingOpt`: `3.500`** (`+0.030`; failed `3.300`) | **`214.52 us`** @ `3.500` *(`226.78` @ `3.700` `Default`)* | `50,510` / `38,560` / `216/216` / `126` (`@3.5 ns`) |
+| **`R2f`** *(Historical Ada, flag OFF)* | Ada-KD s42 (`STATIC_GATES`, `OPT_LB_PART` OFF) | `86.51%` (`+0.63 pt`, `[+0.11, +1.15]`) | `59,060` (`-3.64%` vs `R1f`) | **FAILS `4.000`** (`Default -0.042`; `Explore` flows `-0.211 / -0.138`; `3.700` `-0.433`) | `HYPOTHETICAL @ 4.0` *(tool-limited `EST. 238.72–244.09 us`)* | `51,742` / `39,525` / `208/216` / `108` (`@4.0 ns`) |
+| **`R2f_tile045_optlb`** (`t=0.45`) | Tile `t=0.45` s42 (`STATIC_GATES`, **`-DOPT_LB_PART`**) | `88.59%` (`+0.05 pt`, `[-0.36, +0.46]`) | **`52,892`** *(6-img: `52,892–52,895`)* | **`Default`: `3.500`** (`+0.051`); **`ExtraTimingOpt`: `3.500`** (`+0.043`; not swept `<3.500`) | **`185.12 us`** @ `3.500` (**`-13.70%`** vs `R1f`) | `49,823` / `35,943` / `209/216` / `108` (`@3.5 ns Default`) |
+| **`R2f_tile030_optlb`** (`t=0.30`) | Tile `t=0.30` s42 (`STATIC_GATES`, **`-DOPT_LB_PART`**) | `87.77%` (`+0.26 pt`, `[-0.21, +0.73]`) | **`50,636`** *(6-img: `50,636–50,639`)* | **`Default`: `3.500`** (`+0.020`); **`ExtraTimingOpt`: `3.500`** (`+0.048`; not swept `<3.500`) | **`177.23 us`** @ `3.500` (**`-17.39%`** vs `R1f`) | `49,953` / `35,796` / `208/216` / `111` (`@3.5 ns Default`) |
 
-> [!NOTE]
-> For passing baseline rows (`R1k`, `R1f`), `3.700 ns` is an **upper bound** on minimum achievable clock period (the router stops once `WNS >= 0`); true unconstrained `Fmax` was not swept past `3.700 ns`. Across `5` P&R runs on the failing channel-gated Ada family (`R2f` variants), single-run WNS spread is `-0.042 ns` to `-0.433 ns` (about `+-0.1–0.2 ns` seed/strategy P&R noise). Sources: [`reports/hls_stage7_report.json`](reports/hls_stage7_report.json), [`reports/hls_stage12_report.json`](reports/hls_stage12_report.json), and [`reports/HARDWARE_RESULTS.md`](reports/HARDWARE_RESULTS.md).
+> [!CAUTION]
+> **Key hardware caveats:**
+> - **Equal-clock cycle ratios:** `-13.70%` (`52,892 / 61,292`) and `-17.39%` (`50,636 / 61,292`) compare equal `3.500 ns` (`285.71 MHz`) clocks; `R1f` met `3.500 ns` **only with `ExtraTimingOpt`** (`WNS +0.030 ns`; `Default` `-0.241 ns` and `Explore` `-0.028 ns` failed `3.500 ns`), whereas both `-DOPT_LB_PART` tile designs met `3.500 ns` with `Default` and `ExtraTimingOpt`.
+> - **Sweep asymmetry & P&R noise:** Tile designs were not swept below `3.500 ns`, whereas `R1f` stepped down once to `3.300 ns` (`ExtraTimingOpt`, failed `WNS -0.233 ns`, `3,249` fail). Single-run `WNS` P&R noise is roughly **`±0.06 ns`** (`R2f_tile045_optlb` `Default` gave `+0.001 ns` @ `4.000 ns`, `+0.061 ns` @ `3.700 ns`, `+0.051 ns` @ `3.500 ns`; historical Stage 6/7 strategy spreads were `0.1–0.25 ns`).
+> - **Co-sim scope & spread:** RTL co-simulation covered `6`-image fragile-inclusive slices (`52,892–52,895` cycles for `t=0.45`; `50,636–50,639` for `t=0.30`), not all `10,000` images.
+> - **BRAM side effect & OOC scope:** `R2f_tile045_optlb` uses `209/216` BRAM tiles vs `208/216` because `msb_line_buffer_0_V` hit `[BIND 205-102]` and bound to `2 RAMB36` (`msb_line_buffer_1_V` bound to `80 LUTRAM`; no critical path crosses it, and `R2f_tile030_optlb` stayed at `208/216`). All P&R is **OOC only** (no AXI/PS shell, no physical board). Historical `R1k` (`no OPT_*`, `KEEP_CONV1_LSB`) = `97,468` cycles, `3.700 ns` MET (`360.63 us`), `48,749 LUT / 216 BRAM / 126 DSP`.
 
 ---
 
@@ -85,7 +95,7 @@ The first audit of the imported codebase uncovered silent training and export bu
 
 When translated to hardware with `H2.3` tile-aligned LSB skipping and `H2.5` Conv1 LSB removal, a cycle profile revealed two surprises. First, `60%+` of runtime latency sat outside gated convolutions in shared non-conv loops (`quant_and_pack`, unpipelined `LOOP_GetImg`, and `avgpool_concat`); optimizing those shared loops (`OPT_QPACK`, `OPT_GETIMG`, `OPT_AVGPOOL`) cut baseline runtime by `1.590x` (`97,468 -> 61,292` cycles) with byte-identical outputs. Second, unconstrained channel gating (`Ada-KD seed42`) turned off `14/42` tiles *exclusively in Layer 3* (`96` cycles/tile) while keeping Layer 1 (`1,104` cycles/tile, `44.1%` of the entire `15,008`-cycle gating pool) active, saving only `3.64%` (`2,232` cycles) over `R1f`—too little to offset a `+42 ps` OOC critical-path regression inside `binary_conv3x3_tile`'s 11-level LUT/MUXF read tree.
 
-Because per-channel penalties could not shut down whole `16`-channel tiles in expensive early layers, Stage T1 introduced a **tile-aligned, HLS-cycle-weighted budget** (`42` shared tile logits, exact `1,104 / 304 / 96` LSB costs from `utils/hls_cost.py`). Tile logits initially chattered near the boundary across epochs (`29–79%` undecided in 10 Kaggle smoke runs, outputs not tracked in the repo), so Stage T2 added **freeze-and-project** (`--tile_freeze_frac 0.6`): an EMA of gate probabilities selects the optimal tile subset via an **exact `0/1` knapsack DP** (`16`-cycle units) and freezes the binary mask (`0%` undecided) for the remaining epochs of weight tuning. With `target_active_cycles = 0.45` (`seed 42`), this cost-aware projected mask kept accuracy at **`88.64%`** (`+1.48 pt` over unconstrained Ada-KD seed 42, only `0.45 pt` below published FracBNN) — noting that `tile-t0.45` uses `78.6%` of channels at 2-bit vs `15.8%` for `Ada-KD`, so the `+1.48 pt` comparison is at equal cycle objective rather than equal bits — and cut cycles by **`-13.70%`** vs `R1f` (`52,892` vs `61,292`, `MEASURED`). However, its `ESTIMATED` wall-clock latency (`225.00 us` @ `4.254 ns` vs `R1f` `226.78 us` @ `3.700 ns`) is a `0.8%` difference, well within P&R noise (single-run WNS spread on one design is several percent), and gated builds still fail the `4.000 ns` (`250 MHz`) OOC timing target.
+Because per-channel penalties could not shut down whole `16`-channel tiles in expensive early layers, Stage T1 introduced a **tile-aligned, HLS-cycle-weighted budget** (`42` shared tile logits, exact `1,104 / 304 / 96` LSB costs from `utils/hls_cost.py`). Tile logits initially chattered near the boundary across epochs (`29–79%` undecided in 10 Kaggle smoke runs, outputs not tracked in the repo), so Stage T2 added **freeze-and-project** (`--tile_freeze_frac 0.6`): an EMA of gate probabilities selects the optimal tile subset via an **exact `0/1` knapsack DP** (`16`-cycle units) and freezes the binary mask (`0%` undecided) for the remaining epochs of weight tuning. With `target_active_cycles = 0.45`, this cost-aware projected mask achieved **`88.74% ± 0.24%`** over `3` seeds (`88.64%` seed `42`, `+1.48 pt` over unconstrained Ada-KD seed 42, noting `tile-t0.45` uses `78.6%` of channels at 2-bit vs `15.8%` for `Ada-KD`, so the comparison is at equal cycle objective rather than equal bits), while `target_active_cycles = 0.30` (`seed 42`) reached `88.02%` (`87.77%` C-sim) and cut cycles by `-17.39%` (`50,636` vs `61,292`). Initially, frozen gated RTL still failed `4.000 ns` (`250 MHz`) OOC timing (`WNS -0.254 ns` on `t=0.45`, improving to `-0.003 ns` under `ExtraTimingOpt`), which Stage 13 traced to `msb_fmap` BRAM reads chaining through both `33:1` LUT/MUXF multiplexers (`U4 -> U3`) of `msb_line_buffer[2][33]`. Stage 14 added default-OFF `-DOPT_LB_PART` (`ARRAY_PARTITION complete dim=1` + `RAM_2P_LUTRAM` in `pgconv.h`), eliminating `U4 -> U3` at `+0` cycles (`Loop 1` `II=1`) and closing both `t=0.45` and `t=0.30` down to **`3.500 ns` (`285.71 MHz`)** OOC under `Default` P&R (`185.12 us` / `177.23 us` vs `R1f` `214.52 us` under `ExtraTimingOpt`).
 
 ---
 
@@ -108,18 +118,22 @@ Full per-stage details (goal, implementation, problems hit, resolution, commit h
 | **Stage 7–8** | `146d7e9`..`6239a0c` | CI fix, `Explore` P&R, `3.700 ns` sweep, `OPT_MSB_REG`, `3.0 ns` HLS | `R1k/R1f` pass `3.700 ns`; all tool levers on frozen Ada tile fail `4.000 ns` |
 | **Stage 9–11** | `fd60899`..`068be77` | Claims audit, [`HARDWARE_RESULTS.md`](reports/HARDWARE_RESULTS.md), `3B` ceiling, cross-checker | `15,008`-cycle (`24.5%`) gating ceiling proved; `41/41` scripted checks PASS |
 | **Stage T1–T2** | `13bad14`, `4dd262a` | Cycle-weighted tile gates + knapsack freeze-and-project | Exact `0/1` DP projection (`0%` undecided); `t=0.45` achieves `88.64%` (`9/42` off) |
-| **Stage 12** | `168adc2` | Full hardware flow for `tile t=0.45` seed `42` | `88.59%` C-sim (`+0.05 pt` drop); `52,892` cosim cycles; `225.00 us` @ `4.254 ns` |
+| **Stage 12** | `168adc2` | Full hardware flow for `tile t=0.45` seed `42` | `88.59%` C-sim (`+0.05 pt` drop); `52,892` cosim cycles; `WNS -0.254 ns @ 4 ns` |
+| **Stage T3** | `c67a8c8` | Multi-seed `tile t=0.45` eval & `N=10k` C-sim (`42/43/44`) | `88.74% ± 0.24%` PT (`10k`), `88.73% ± 0.39%` C-sim, `52,924 ± 69.74` `EST.` cycles |
+| **Stage 12b** | `79cfc99` | Pre-P&R hardware flow for `tile t=0.30` seed `42` | `88.02%` PT / `87.77%` C-sim; `50,636` cosim cycles; OOC synth `208` BRAM |
+| **Stage 13** | `29c16fa` | Critical-path diagnosis & `R2f_tile045` P&R sweep | Proved `U4 -> U3` `33:1` mux cone; `ExtraTimingOpt -0.003 ns` (`1` fail) |
+| **Stage 14** | `5acf35d` | `-DOPT_LB_PART` line-buffer fix & equal-effort `3.5 ns` OOC P&R | `0` cycles added; `R1f`, `t=0.45`, `t=0.30` all close **`3.500 ns` (`285.71 MHz`)** OOC |
 
 ---
 
 ## 6. Repository Structure
 
-Every tracked file (`74` files at Commit 46 + `2` files in `docs/`) is documented with its role and caveats in **[docs/FILE_GUIDE.md](docs/FILE_GUIDE.md)**.
+Every tracked file (`81` files through Stage 14) is documented with its role and caveats in **[docs/FILE_GUIDE.md](docs/FILE_GUIDE.md)**.
 
 ```text
 Adafracbnn/
 ├── README.md                  # Project overview, headline tables, replication & caveats
-├── CHANGES.md                 # Chronological log across all 46 implementation commits
+├── CHANGES.md                 # Chronological log across all implementation commits
 ├── LICENSE                    # Upstream BSD 3-Clause license (Cornell Zhang Group)
 ├── cifar10.py                 # Student training (FracBNN / Ada-PG / Ada-KD / Tile-DP)
 ├── train_teacher.py           # FP32 ResNet-20 teacher training
@@ -129,9 +143,9 @@ Adafracbnn/
 ├── utils/                     # quantization.py, hls_cost.py (15,008 DP), metrics.py, utils.py
 ├── scripts/                   # Wrappers, eval_full_test.py, export_hls_data.py, crosscheck
 ├── tests/                     # CPU pytest suite + synthetic CIFAR-10 subprocess runner
-├── docs/                      # STAGES.md (full narrative) & FILE_GUIDE.md (76 files)
+├── docs/                      # STAGES.md (full narrative) & FILE_GUIDE.md (81 files)
 ├── hls/                       # PROVENANCE.md, REPRODUCE.md & Vivado HLS C++/Tcl sources
-│   └── xcel-cifar10/source/   # bnn_tiled.cc, pgconv.h, layer.h, typedefs.h, *_golden*
+│   └── xcel-cifar10/source/   # bnn_tiled.cc, pgconv.h (OPT_LB_PART), layer.h, typedefs.h
 └── reports/                   # HARDWARE_RESULTS.md, eval_full_test.json, hls_stage*.json
 ```
 
@@ -196,7 +210,7 @@ python scripts/export_hls_data.py --checkpoint <tile_t045.pt> --arch adaptive-pg
 
 ### Hardware Simulation, Synthesis & P&R
 
-All Vivado HLS / Vivado `2019.2` build commands, `-D` macro combinations (`STATIC_GATES`, `BASELINE_NO_GATE`, `KEEP_CONV1_LSB`, `OPT_QPACK`, `OPT_GETIMG`, `OPT_AVGPOOL`), the `xelab --O0` simulation SIGSEGV workaround, and expected runtimes (`~13–25 min` chunked C-sim `10k`, `~66–72 min` `csynth_design`, `~4–15 min` cosim, `~13–25 min` OOC P&R) are documented step by step in **[hls/REPRODUCE.md](hls/REPRODUCE.md)**.
+All Vivado HLS / Vivado `2019.2` build commands, `-D` macro combinations (`STATIC_GATES`, `BASELINE_NO_GATE`, `KEEP_CONV1_LSB`, `OPT_QPACK`, `OPT_GETIMG`, `OPT_AVGPOOL`, plus Stage 14 `-DOPT_LB_PART` in `pgconv.h`), the `xelab --O0` simulation SIGSEGV workaround, and expected runtimes (`~13–25 min` chunked C-sim `10k`, `~62–72 min` `csynth_design`, `~4–17 min` cosim, `~12–25 min` OOC P&R) are documented step by step in **[hls/REPRODUCE.md](hls/REPRODUCE.md)**.
 
 ### Tracked Checkpoint Fingerprints (`SHA-256`)
 
@@ -204,29 +218,31 @@ All Vivado HLS / Vivado `2019.2` build commands, `-D` macro combinations (`STATI
 | :--- | :--- | :--- | :--- |
 | `model_adaptive-pg-kd_seed42.pt` | `adaptive-pg-kd` (`672` gates) | [`hls_golden_manifest.json`](reports/hls_golden_manifest.json) | `2633968cc9795cbd028bf74b4255a71cfadde63ebab9e80677b4da1a51f46dce` |
 | `fracbnn-cifar10.pt` (Published) | `binput-pg` (`encoder.placeholder` remap) | [`hls_golden_manifest_fracbnn.json`](reports/hls_golden_manifest_fracbnn.json) | `2c990ab62bea9443046e63a97f80af4505b4db25260d7e93822cd509d4a4b8fc` |
-| `model_adaptive-pg-kd_tile_t045_seed42.pt` | `adaptive-pg-kd` (`--tile_gates` freeze) | [`hls_golden_manifest_tile_t045_seed42.json`](reports/hls_golden_manifest_tile_t045_seed42.json) | `0bb232f03b0bb3aae9c80ec2703a7521d753bb06768cd25e33f554288d84ce1e` |
+| `model_adaptive-pg-kd_tile_t045_seed42.pt` | `adaptive-pg-kd` (`--tile_gates` freeze `t=0.45`) | [`hls_golden_manifest_tile_t045_seed42.json`](reports/hls_golden_manifest_tile_t045_seed42.json) | `0bb232f03b0bb3aae9c80ec2703a7521d753bb06768cd25e33f554288d84ce1e` |
+| `model_adaptive-pg-kd_tile_t0.30_seed42.pt` | `adaptive-pg-kd` (`--tile_gates` freeze `t=0.30`) | [`hls_golden_manifest_tile_t030_seed42.json`](reports/hls_golden_manifest_tile_t030_seed42.json) | `39659a9201c3ae00dbfdb6e3b3db09901a30de3f02ce01d1d532ee5c294d9a1c` |
 
 ---
 
 ## 8. Limitations, Caveats & Negative Findings
 
 1. **No physical FPGA board run or bitstream (`NOT AVAILABLE`):** No `.bit` file, Zynq PS/AXI wrapper, or power measurement exists. Full-system integration could add AXI/PS overhead and alter P&R timing.
-2. **Gated builds fail `250 MHz` (`4.000 ns`) OOC timing:** Unconstrained `Ada-KD seed42` (`R2f`) misses by `-0.042 ns` (`5` failing endpoints) and fails across all `5` P&R strategies (`-0.042 ns` to `-0.433 ns`); `tile t=0.45` (`R2f_tile045`) misses by `-0.254 ns` at `4.000 ns` (`-0.419 ns` at `3.700 ns`). Two architectural changes (`OPT_MSB_REG` adding BRAM latency=2, and HLS `3.0 ns` target clock) both failed to split the combinational `33:1` LUT/MUXF read tree while keeping `binary_conv3x3_tile` frozen.
+2. **Original RTL fails `250 MHz` (`4.000 ns`) OOC timing; closes `3.500 ns` (`285.71 MHz`) with `-DOPT_LB_PART`:** Gated builds fail `250 MHz` with the original frozen RTL (`R2f -0.042 ns`, `R2f_tile045 -0.254 ns` `Default` / `-0.003 ns` `ExtraTimingOpt`), and `OPT_MSB_REG` / `3.0 ns` HLS targets fail while `msb_line_buffer` remains partitioned `dim=0`. With Stage 14's **`-DOPT_LB_PART`** (`default OFF`, Flag-OFF byte-identical), both `R2f_tile045_optlb` (`+0.051 ns`) and `R2f_tile030_optlb` (`+0.020 ns`) close **`3.500 ns` OOC** under `Default` P&R (`209 vs 208` BRAM side effect on `t=0.45`).
 3. **As-shipped fixed-point accuracy drop vs widened types:** Under `FIX_FM_acc<16,9>` / `FIX_WT<12,4>`, C-sim drops `0.63 pt` on `Ada-KD` and `0.99 pt` on published `FracBNN`, driven by near-boundary `QuantSign` step flips (`48.84%` disagreement at `|[0,1)|` logit margin vs `0.08%` at `[10, inf)`). Widened `<20,9>` / `<16,4>` reduces drop (`-0.02 pt` Ada, `+0.45 pt` Pub) in C-sim (`reports/hls_stage3_report.json`), but widened resource/timing synthesis (`R3`) was not run.
-4. **Known Stage 12 export outlier (`--no_abort_gates`):** In `tile t=0.45`, isolated FP32 block error in `layer3.2.conv2` reached `2.2888e-5` (`12` float32 ULPs, relative error `1.274e-5` at activation `21.51`), slightly above the strict `1e-5` H1 threshold, alongside `3/100` `QuantSign` step flips (`#39`, `#63`, `#85`). Recorded as diagnostic evidence in `reports/hls_golden_manifest_tile_t045_seed42.json`.
+4. **Known Stage 12/T3/12b export outliers (`--no_abort_gates`):** In `tile t=0.45` (`seeds 42/43/44`) and `t=0.30` (`seed 42`), isolated FP32 block error in `layer3.2.conv2` reached `2.2888e-5`–`3.2425e-5` (e.g., `12` float32 ULPs, relative error `1.274e-5` at activation `21.51` for `t=0.45 s42`), slightly above the strict `1e-5` H1 threshold, alongside `QuantSign` step flips (`#39, #63, #85` on `t=0.45 s42`; `#48` on `t=0.30 s42`). Recorded as diagnostic evidence in the tracked manifests and `hls_tile_seeds_report.json`.
 5. **`MEM_OPT` LUTRAM mapping hurt timing:** Moving partitioned conv weights from BRAM to LUTRAM (`-DMEM_OPT`) reduced BRAM by `72` tiles (`216->144` baseline, `208->136` Ada) at the cost of `+5,093` LUT and severe congestion/timing degradation (`R2f_memopt`: `-0.397 ns` default, `-0.741 ns` Explore).
-6. **Single-seed tile hardware evaluation:** Cycle-weighted tile gating (`t=0.45`) currently has `1` full seed (`42`) evaluated in software and hardware; multi-seed variance for tile freeze-and-project has not yet been measured.
+6. **Seed coverage for tile models:** Cycle-weighted tile gating at `t=0.45` now has `3` seeds (`42/43/44`) in PyTorch and `N=10,000` C-sim (`88.74% ± 0.24%` PT), while `csynth`/cosim/OOC P&R are `seed 42` only and `t=0.30` (`88.02%` PT / `87.77%` C-sim) remains **single-seed (`seed 42`)**.
 7. **Cost-aware projected tile mask (not unconstrained channel learning):** Of the `9` off tiles in `tile-t0.45` (`seed 42`), Layer-1 tiles `2, 3, 5` were turned off by the knapsack on cost grounds (learned EMA probability exactly `0.5`), whereas `6` Layer-3 tiles (`25, 33, 35, 36, 38, 40`) with learned EMA probability `~0` were switched ON by the projection because budget remained (source: the `TILE FREEZE` line in the training log, log not committed).
 
 ---
 
 ## 9. Status & Next Work
 
-- **Completed through Stage 12 (`168adc2`):** Reproducible PyTorch training, Stage T1/T2 tile freeze-and-project methodology, `10,000`-image fixed-point C-sim verification, `1`-image cosim cycle measurements, Vivado `2019.2` OOC timing characterization, and Stage 12 hardware flow for `tile t=0.45`.
+- **Completed through Stage 14 (`5acf35d`):**
+  - Reproducible PyTorch training, Stage T1/T2 cycle-weighted freeze-and-project methodology, `3`-seed `t=0.45` software/C-sim evaluation (`88.74% ± 0.24%`), `t=0.30` (`88.02%` PT / `87.77%` C-sim / `50,636` cycles), `10,000`-image fixed-point C-sim verification, and Vivado `2019.2` OOC characterization.
+  - **RTL critical-path redesign (`-DOPT_LB_PART` in `pgconv.h`):** Default-OFF `ARRAY_PARTITION complete dim=1` + `RAM_2P_LUTRAM` eliminated the `33:1` combinational mux cone at `+0` cycles (`Loop 1` `II=1`), closing both `t=0.45` and `t=0.30` at **`3.500 ns` (`285.71 MHz`)** OOC (`185.12 us` / `177.23 us` vs `R1f` `214.52 us`).
 - **In Progress / NOT DONE:**
-  - `t=0.30` trained on Kaggle (`88.03%` on `9,984`, final epoch; checkpoint not committed); hardware flow **NOT DONE**.
-  - **Multi-seed replication (`seeds 43, 44`)** for Stage T2 freeze-and-project (`t=0.45` and `t=0.30`) alongside a matching same-recipe baseline (`binput-pg` / `kd` controls).
-  - **RTL critical-path redesign (if unfreezing `binary_conv3x3_tile`):** Breaking the `msb_fmap` `33:1` combinational mux feeding `msb_window_buffer` is required to recover `250 MHz` timing closure on gated designs.
+  - **Multi-seed replication (`seeds 43, 44`)** for `t=0.30` (`t=0.30` is currently single-seed `42`; `t=0.45` seeds `43/44` lack `csynth`/OOC P&R) alongside matched same-recipe baseline (`binput-pg` / `kd` controls).
+  - **Sweeps below `3.500 ns` for `-DOPT_LB_PART` tile designs** (currently tested down to `3.500 ns`, whereas `R1f` was tested at `3.300 ns` and failed).
   - **Full Vivado block design & physical Ultra96-V2 board deployment:** Out of scope / **NOT DONE**.
 
 ---

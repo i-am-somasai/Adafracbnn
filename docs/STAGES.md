@@ -1,9 +1,9 @@
 # Ada-FracBNN Development & Hardware Verification History
 
-This document traces every development, calibration, hardware-optimization, and training-methodology stage in chronological order from the repository's initial baseline import through Stage 12 (`commit 168adc2`).
+This document traces every development, calibration, hardware-optimization, and training-methodology stage in chronological order from the repository's initial baseline import through Stage 14 (`commit 5acf35d`).
 
-- **Honesty & Data Labels:** No physical Ultra96-V2 board run or power measurement exists (`NOT AVAILABLE`). Hardware resource and timing results come from Vivado HLS `2019.2`, `1`-image `xsim` C/RTL co-simulation, and Vivado `2019.2` out-of-context (OOC) synthesis and place-and-route (`xczu3eg-sbva484-1-e`). Throughput figures (`img/s`) are `ESTIMATED = 1 / (cycles * period)`.
-- **Sources:** All numbers trace directly to [`CHANGES.md`](../CHANGES.md), [`reports/eval_full_test.json`](../reports/eval_full_test.json), [`reports/hls_stage1_report.json`](../reports/hls_stage1_report.json)–[`reports/hls_stage12_report.json`](../reports/hls_stage12_report.json), [`reports/HARDWARE_RESULTS.md`](../reports/HARDWARE_RESULTS.md), and tracked source/manifest files.
+- **Honesty & Data Labels:** No physical Ultra96-V2 board run or power measurement exists (`NOT AVAILABLE`). Hardware resource and timing results come from Vivado HLS `2019.2`, `1`-image and `6`-image `xsim` C/RTL co-simulation, and Vivado `2019.2` out-of-context (OOC) synthesis and place-and-route (`xczu3eg-sbva484-1-e`). Throughput figures (`img/s`) are `ESTIMATED = 1 / (cycles * period)`.
+- **Sources:** All numbers trace directly to [`CHANGES.md`](../CHANGES.md), [`reports/eval_full_test.json`](../reports/eval_full_test.json), [`reports/hls_stage1_report.json`](../reports/hls_stage1_report.json)–[`reports/hls_stage14_report.json`](../reports/hls_stage14_report.json), [`reports/hls_tile_seeds_report.json`](../reports/hls_tile_seeds_report.json), [`reports/HARDWARE_RESULTS.md`](../reports/HARDWARE_RESULTS.md), and tracked source/manifest files.
 
 ---
 
@@ -281,3 +281,64 @@ This document traces every development, calibration, hardware-optimization, and 
   - `1`-image cosim (`MEASURED`): **`52,892` cycles** (`-64` vs `52,956` predicted = `61,292 - 8,336`; `-13.70%` vs `R1f` `61,292`, `-10.44%` vs `R2f` `59,060`).
   - Vivado OOC P&R `@ 4.000 ns`: `51,850 LUT (73.48%) / 39,562 FF (28.03%) / 208/216 BRAM (96.30%) / 108 DSP (30.00%)`, **`WNS -0.254 ns`** (`MEASURED`, `TNS -8.991 ns`, `125` fail -> `4.254 ns` / `235.07 MHz`, `225.00 us` `ESTIMATED`); `@ 3.700 ns`: **`WNS -0.419 ns`** (`MEASURED`, `199` fail -> `4.119 ns` / `242.78 MHz`, `217.86 us` `ESTIMATED`, tool-limited).
 - **Evidence:** Commit `168adc2`, [`reports/hls_stage12_report.json`](../reports/hls_stage12_report.json), [`reports/hls_golden_manifest_tile_t045_seed42.json`](../reports/hls_golden_manifest_tile_t045_seed42.json), [`reports/eval_full_test.json`](../reports/eval_full_test.json), [`CHANGES.md`](../CHANGES.md).
+
+### Stage T3: Tile Freeze-and-Project (`target 0.45`) Multi-Seed Evaluation (`seeds 42, 43, 44`)   (commit `c67a8c8`)
+- **Goal:** Quantify multi-seed PyTorch and fixed-point C-simulation variance for the Stage T2 `target 0.45` freeze-and-project recipe across seeds `42`, `43`, and `44`, keeping all existing rows in `reports/eval_full_test.json` unchanged.
+- **What we did:**
+  - Verified `model_adaptive-pg-kd_tile_t0.45_seed43.pt` and `seed44.pt` under `strict=True` against their training JSON gate metrics; added two seed-specific specs to `scripts/eval_full_test.py` and re-scored all `10` models on `N=9,984` and `N=10,000`.
+  - Exported strict `--tile_gates --no_abort_gates --tol 1e-5 --linear_rel_tol 1e-5` headers/golden vectors for seeds `43` and `44` and ran `N=10,000` HLS C-sim (`-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL`, `<16,9>/<12,4>`). Skipped `csynth`, cosim, and P&R for seeds `43`/`44` (reporting mask-predicted cycles as `ESTIMATED`).
+- **Problems we hit:**
+  - Ensuring `scripts/eval_full_test.py` checkpoint discovery never matched the wrong seed or target, and recording diagnostic `N=100` export gate failures (`gate_i`: `layer3.2.conv2` max abs err `2.8610e-5` on seed `43`, `3.2425e-5` on seed `44`; `gate_iii`: fail on seed `44`) without relaxing the `1e-5` criterion.
+- **How we resolved it:**
+  - Added isolated exact-filename spec filters plus unit tests in `tests/test_eval_full_test.py` and used `--no_abort_gates` to log real pass/fail gate status transparently while keeping `csynth`/P&R for seeds `43`/`44` marked `NOT AVAILABLE`.
+- **Result (`MEASURED` except where labeled `ESTIMATED` or `NOT AVAILABLE`):**
+  - Seed `42`: `88.63%` (`9,984`) / `88.64%` (`10,000`), `9/42` off, `6,672/15,008` (`0.4446`), C-sim `88.59%` (`+0.05 pt` drop), `52,956` `ESTIMATED` (`52,892` `MEASURED` Stage 12 cosim).
+  - Seed `43`: `89.00%` (`89.0024` on `9,984`) / `89.01%` (`10,000`), `12/42` off `[1,2,3,4,6,7,13,14,18,19,20,21]`, `6,560/15,008` (`0.4371`), C-sim `89.17%` (`-0.14 pt` drop vs `b1`, `95% CI [-0.5511, +0.2711]`), `52,844` `ESTIMATED` cycles (`cosim`/`P&R` `NOT AVAILABLE`).
+  - Seed `44`: `88.55%` (`88.5517` on `9,984`) / `88.56%` (`10,000`), `15/42` off `[0,2,3,5,6,7,17,19,20,21,27,32,34,37,41]`, `6,688/15,008` (`0.4456`), C-sim `88.43%` (`+0.13 pt` drop vs `b1`, `95% CI [-0.3267, +0.5867]`), `52,972` `ESTIMATED` cycles (`cosim`/`P&R` `NOT AVAILABLE`).
+  - **Three-seed summary (`n=3`, sample sd `ddof=1`):** PyTorch `10,000`-image **`88.74 ± 0.24%`** (`88.7367 ± 0.2401`; `9,984`: `88.73 ± 0.24%`), C-sim `N=10,000` **`88.73 ± 0.39%`** (mean drop `+0.0133 pt` vs `b1`), `ESTIMATED` cycles **`52,924 ± 69.74`**.
+- **Evidence:** Commit `c67a8c8`, [`reports/hls_tile_seeds_report.json`](../reports/hls_tile_seeds_report.json), [`reports/eval_full_test.json`](../reports/eval_full_test.json), [`scripts/eval_full_test.py`](../scripts/eval_full_test.py), [`tests/test_eval_full_test.py`](../tests/test_eval_full_test.py).
+
+### Stage 12b: Hardware Flow (Pre-P&R) for Tile Freeze-and-Project (`target 0.30`, `seed 42`)   (commit `79cfc99`)
+- **Goal:** Run software evaluation, strict HLS export, `N=10,000` C-sim, `csynth_design`, `1`-image RTL co-simulation, and Vivado OOC `synth_design` for the `target 0.30` (`seed 42`) model while deferring OOC P&R to Stage 14.
+- **What we did:**
+  - Strict-loaded `model_adaptive-pg-kd_tile_t0.30_seed42.pt` (`sha256: 39659a92...`), confirmed `17/42` off tiles `[0,1,2,3,4,5,6,7,13,19,20,21,29,33,35,38,39]`, `400/672` active channels, and `4,480/15,008` (`0.298507`) active LSB cycles.
+  - Added `_make_tile_t030_spec` to `scripts/eval_full_test.py`, re-scored all `11` models, exported with `--tile_gates --no_abort_gates --tol 1e-5 --linear_rel_tol 1e-5`, and ran `N=100` / `N=10,000` C-sim, `csynth_design`, `1`-image `xsim` cosim (`xelab --O0`), and Vivado OOC `synth_design`.
+- **Problems we hit:**
+  - `eval_full_test.py` spec discovery had to avoid matching `t0.45` checkpoints; `N=100` export hit `gate_i=fail` (`layer3.2.conv2` max abs err `3.0518e-5`) and `gate_iii=fail` (`1` outlier `[48]`, fragile union `[35, 48, 54, 57, 91]`; `125` `b1`-vs-`b100` fragile at `10k`); and stock `xelab` segfaulted on VHDL `ap_fcmp`.
+- **How we resolved it:**
+  - Guarded `_make_tile_t030_spec` with target-specific matching (`pytest` verified), logged `--no_abort_gates` failures verbatim without loosening `1e-5`, and used manual `xelab --O0` for `1`-image cosim while deferring P&R to Stage 14.
+- **Result (`MEASURED`):**
+  - PyTorch `88.02%` (`88.0208` on `9,984`, vs Kaggle `88.03%`) / **`88.02%`** (`10,000`, `1.4926` eff. bits); HLS C-sim `N=10,000`: **`87.77%`** (`8,777/10,000`, `92.98%` agreement, `b=274, c=300`, paired drop **`+0.26 pt`**, `95% CI [-0.2096, +0.7296]`).
+  - `csynth_design` (`4,334 s`): `4.469 ns` est. clock, `205,296 LUT / 78,896 FF / 538 BRAM_18K / 92 DSP` (pessimistic HLS estimate); `1`-image `xsim` cosim (`281 s`): **`50,636` cycles** (`-128` vs `50,764` predicted = `61,292 - 10,528`, `-17.39%` vs `R1f`, `sha256: c2c52ecf...` bit-identical); OOC `synth_design` (`758 s`): `53,157 LUT / 39,776 FF / 208/216 BRAM / 111 DSP`, unplaced `WNS +0.517 ns`.
+- **Evidence:** Commit `79cfc99`, [`reports/hls_stage12b_report.json`](../reports/hls_stage12b_report.json), [`reports/hls_golden_manifest_tile_t030_seed42.json`](../reports/hls_golden_manifest_tile_t030_seed42.json), [`reports/eval_full_test.json`](../reports/eval_full_test.json).
+
+### Stage 13: Critical-Path Diagnosis & P&R Strategy Sweep   (commit `29c16fa`)
+- **Goal:** Identify why all frozen gated designs fail `4.000 ns` (`250 MHz`) OOC timing (unlike `R1f`), measure how far Vivado P&R directives can push `R2f_tile045` without RTL edits, and rank minimal fix options.
+- **What we did:**
+  - Inspected Stage 6/7/12 `timing_route.rpt` and generated RTL (`R1f` vs `R2f` vs `R2f_tile045`), verifying `DOA_REG=0/DOB_REG=0` on `FracNet_T_msb_fmadaE_ram` and `msb_fmaddE_ram`, and ran `Explore` (`place Explore -> phys AggressiveExplore -> route Explore`) and `ExtraTimingOpt` (`place ExtraTimingOpt -> phys Explore -> route Explore`) from `R2f_tile045` `post_synth.dcp` at `4.000 ns`.
+- **Problems we hit:**
+  - Removing `pgconv.h:126`'s runtime PG multiply/compare under `-DSTATIC_GATES` collapses `Loop 1` depth (`14 -> 11`), chaining the `msb_fmap_*` BRAM read through both `33:1` LUT/MUXF multiplexers (`FracNet_T_mux_336cvx_U4 -> U3`) of complete-partitioned `msb_line_buffer[2][33]` in one clock cycle (`11` logic levels, `fo=53` and `52`). Even `ExtraTimingOpt` missed `250 MHz` by `-0.003 ns` (`1` failing endpoint, spread `-0.254 ns` to `-0.003 ns` across `3` strategies).
+- **How we resolved it:**
+  - Catalogued four minimal fix options and selected Option 1 (`-DOPT_LB_PART`: partition `msb_line_buffer` `dim=1` and bind `RAM_2P_LUTRAM`, eliminating `U4 -> U3` muxes at `0` predicted cycle penalty if `II=1` holds) for Stage 14 testing.
+- **Result (`MEASURED` `@4.000 ns` OOC on `R2f_tile045`):** `Default` `-0.254 ns` (`125` fail) -> `Explore` `-0.047 ns` (`16` fail) -> `ExtraTimingOpt` **`-0.003 ns`** (`1` fail); strategy spread `0.251 ns` (`0` routing errors, congestion `None`).
+- **Evidence:** Commit `29c16fa`, [`reports/hls_stage13_report.json`](../reports/hls_stage13_report.json), [`CHANGES.md`](../CHANGES.md).
+
+### Stage 14: `-DOPT_LB_PART` Line-Buffer Fix & Equal-Effort OOC P&R (`R2f_tile045`, `R1f`, `R2f_tile030`)   (commit `5acf35d`)
+- **Goal:** Eliminate the `33:1` `msb_line_buffer` mux cone behind a default-OFF compile flag (`-DOPT_LB_PART`) while keeping Flag-OFF builds byte-identical, close `250 MHz` (`4.000 ns`) timing on tile-gated designs, and compare `R1f`, `R2f_tile045_optlb`, and `R2f_tile030_optlb` under equal-effort OOC P&R.
+- **What we did:**
+  - Added `#ifdef OPT_LB_PART` in `hls/xcel-cifar10/source/pgconv.h:89-97` (`ARRAY_PARTITION complete dim=1` + `RESOURCE core=RAM_2P_LUTRAM` vs `#else complete dim=0`). Verified Flag-OFF parity via `g++ -E -P` SHA-256 (`HEAD:pgconv.h` match) and `N=100` `vivado_hls` C-sim (`cmp -s PASS` across Ada-KD, Published `R1f`, Tile `0.45`, Tile `0.30`).
+  - Built `R2f_tile045_optlb` and `R2f_tile030_optlb` (`csynth_design`, `N=100` C-sim `cmp -s`, `6`-image fragile-inclusive `xsim` cosim `[0,39,49,63,85,86]` and `[0,35,48,54,57,91]`, Vivado OOC `synth_design`), then ran a `17`-run sequential OOC P&R sweep: `R2f_tile045_optlb` & `R2f_tile030_optlb` across `4.000 / 3.700 / 3.500 ns` (`Default` + `ExtraTimingOpt`) vs `R1f` across `3.700 / 3.500 ns` (`Default / Explore / ExtraTimingOpt`) plus a single `3.300 ns` step-down.
+- **Problems we hit:**
+  - (1) **BRAM guard at `209/216`:** In `R2f_tile045_optlb`, `msb_line_buffer_1_V_U` bound to `80 LUTRAM`, whereas `msb_line_buffer_0_V_U` triggered `WARNING: [BIND 205-102]` (read+write + write accesses) and bound to `2 RAMB36`, raising OOC BRAM tiles from `208` to **`209/216`** (`96.76%`). (In `R2f_tile030_optlb`, `ticvx` also used `2 RAMB36` while total tiles stayed `208/216` via `119 R36 + 178 R18`).
+  - (2) **Congestion-guard stop & why congestion is evidence:** On `R2f_tile045_optlb` `3.700 ns ExtraTimingOpt`, `congestion_route.rpt` reported `Placer Final Level 5` (`North 107%`) and `Router Initial Level 6` (`South Long`), halting the initial sweep (`exit 4`) even though `route_design` succeeded with `0` routing errors and `WNS = +0.007 ns` (and historical `R1f @ 3.700 ns` also reported `Router Initial Level 5`).
+  - (3) **Equal-effort comparison & host constraints:** On a `6.6 GiB` RAM host, sequential single-job Vivado execution plus `LD_LIBRARY_PATH` fixing (`libtinfo.so.5`) was needed so `R1f` and both tile designs saw identical `3.700 / 3.500 ns` directive pressure (`Default`, `Explore`, `ExtraTimingOpt`).
+- **How we resolved it:**
+  - Raised the BRAM stop guard to the `216` device limit (`209 <= 216`, documenting `[BIND 205-102]` as a benign side effect since no P&R critical path crosses that BRAM).
+  - Reclassified congestion levels as **evidence to record rather than pass/fail stop criteria** (`routing_errors > 0` or tool error is the fail condition), retaining `3.700 ns ExtraTimingOpt` (`WNS +0.007 ns`, `0` routing errors) with its congestion caveat and completing `3.500 ns` + `R1f` + `Step F` (`t=0.30`).
+- **Result (`MEASURED` hardware metrics, `ESTIMATED` latency = `cycles × period` on `MET` runs, `0` routing errors across all `17` runs):**
+  - **HLS structural effect:** On both `t=0.45` and `t=0.30`, `Loop 1` stayed **`Depth = 11`, `II = 1`** (no `DEPENDENCE` pragma), `ap_sig_allocacmp` dropped `276 -> 12`, post-synth `F7`/`F8` muxes dropped `1,171/545 -> 84/33` (`t=0.45`) and `1,171/544 -> 66/32` (`t=0.30`), and `6`-image cosim matched Flag-OFF img-0 hashes byte-for-byte with **`+0` cycles** (`t=0.45`: `52,892` img-0, range `52,892–52,895`; `t=0.30`: `50,636` img-0, range `50,636–50,639`).
+  - **Post-route closure (`3.500 ns` = `285.71 MHz` `MET` for all three):**
+    - `R1f` (`61,292` cyc): `3.700 ns` `MET` under `Default` (`+0.021`), `Explore` (`+0.064`), `ExtraTimingOpt` (`+0.020`, `226.78 us`); at `3.500 ns`, `Default` (`-0.241 ns`, `174` fail) and `Explore` (`-0.028 ns`, `77` fail) **FAIL**, **`ExtraTimingOpt` MET** (`+0.030 ns`, `50,510 LUT / 38,560 FF / 216 BRAM / 126 DSP`, **`214.52 us` `ESTIMATED`**); `3.300 ns ExtraTimingOpt` **FAIL** (`-0.233 ns`, `3,249` fail).
+    - `R2f_tile045_optlb` (`52,892` img-0 cyc): `4.000 ns Default` (`+0.001`), `3.700 ns Default` (`+0.061`), `3.700 ns ExtraTimingOpt` (`+0.007`, `P=L5 / R=L6` caveat), `3.500 ns Default` (**`+0.051 ns`**, `49,823 LUT / 35,943 FF / 209 BRAM / 108 DSP`, **`185.12 us` `ESTIMATED`**, `-13.70%` vs `R1f`), `3.500 ns ExtraTimingOpt` (`+0.043 ns`) all **MET**. P&R noise `~ +/-0.06 ns` (`+0.001 / +0.061 / +0.051 ns` across `4.0 / 3.7 / 3.5 ns` `Default`).
+    - `R2f_tile030_optlb` (`50,636` img-0 cyc): all `5` runs (`4.0 / 3.7 / 3.5 ns` `Default` & `ExtraTimingOpt`) **MET** cleanly (`4.0 ns Default +0.223 ns`; `3.5 ns Default +0.020 ns`, `49,953 LUT / 35,796 FF / 208 BRAM / 111 DSP`, **`177.23 us` `ESTIMATED`**, `-17.39%` vs `R1f`; `3.5 ns ExtraTimingOpt +0.048 ns`). No sweeps below `3.500 ns` were run for the tile designs.
+- **Evidence:** Commit `5acf35d`, [`hls/xcel-cifar10/source/pgconv.h`](../hls/xcel-cifar10/source/pgconv.h), [`reports/hls_stage14_report.json`](../reports/hls_stage14_report.json), [`CHANGES.md`](../CHANGES.md).

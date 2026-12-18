@@ -141,12 +141,65 @@ All five tool/macro timing levers attempted without editing frozen `binary_conv3
 - Dynamic/static FPGA power consumption (`W` / `mW` / energy per inference).
 - Full-system post-route closure (including AXI interconnect, DMA, and Zynq PS shell).
 - Widened-type (`FIX_FM_acc<20,9>`, `FIX_WT<16,4>`) `csynth`, post-synthesis, and post-route resource cost (`R3`).
-- Multi-image or `N=10,000` RTL-level co-simulation (`xsim` verified `idx=0` only).
+- `N=10,000` RTL-level co-simulation (`xsim` verified `idx=0` on baseline/earlier rows and `6`-image fragile-inclusive slices in Stage 14), `csynth`/cosim/P&R for `t=0.45` seeds `43` and `44`, multi-seed (`43`/`44`) runs for `t=0.30`, and OOC P&R sweeps below `3.500 ns` on `-DOPT_LB_PART` tile designs.
 
 ---
 
-## 9. Open Items and Recommended Next Steps
+## 9. Open Items and Status After Stages T3 & 12–14
 
-1. **Multi-seed two-step Kaggle training (model side):** Run the full two-step recipe (float `ResNet-20` teacher -> binary `Ada-FracBNN` with KD) across at least `3` seeds (`42, 43, 44`) alongside a matched same-recipe baseline (`binput-pg` trained with the identical optimizer/schedule) to establish multi-seed accuracy error bars.
-2. **Tile-aligned, cycle-weighted gate regularization:** Replace uniform per-channel budget regularization with a **cycle-weighted, tile-aligned budget** (`16`-channel groups weighted by hardware tile cost: `1,104` / `304` / `96` cycles in layers `1` / `2` / `3`) so training can move beyond the current `3.64%` cycle saving toward the **`24.5%` `ESTIMATED` ceiling** (target Stage 1/2 tiles without sacrificing accuracy as harshly as uniform Stage 1 truncation).
-3. **Unfreezing `binary_conv3x3_tile` (future hardware branch, if desired):** Breaking the `U4 -> U3` combinational `ap_sig_allocacmp` recurrence inside `pgconv.h` (Stage 6D `A2`) would be required to recover the `42 ps` deficit on `Ada` (`R2f`) at `250 MHz`; re-export and re-verify `N=10,000` C-sim after any weight or tile update.
+1. **Completed in Stages T1–T3 / 12 / 12b (cycle-weighted tile gates):** Replaced per-channel gating with cycle-weighted, tile-aligned freeze-and-project (`1,104 / 304 / 96` LSB cycles), raising CIFAR-10 accuracy to **`88.74% ± 0.24%`** (`t=0.45`, `3` seeds `10k` PT; `88.64%` seed `42`) and cutting `R1f` cycles from `61,292` to `52,892` (`t=0.45`) and `50,636` (`t=0.30`).
+2. **Completed in Stage 14 (`-DOPT_LB_PART` line-buffer fix):** Default-OFF `#ifdef OPT_LB_PART` in [`hls/xcel-cifar10/source/pgconv.h`](../hls/xcel-cifar10/source/pgconv.h) (`ARRAY_PARTITION complete dim=1` + `RAM_2P_LUTRAM`) eliminated the `33:1` combinational mux chain without changing `Loop 1` (`Depth=11`, `II=1`) or cycle count, closing both `R2f_tile045_optlb` and `R2f_tile030_optlb` down to **`3.500 ns` (`285.71 MHz`)** OOC under both `Default` and `ExtraTimingOpt`.
+3. **Remaining Open Items (`NOT DONE`):** Multi-seed (`seeds 43/44`) `t=0.30` training and matched same-recipe baseline (`binput-pg`) multi-seed controls; `csynth`/OOC P&R for `t=0.45` seeds `43`/`44`; OOC sweeps below `3.500 ns` for tile designs; and full Vivado Zynq PS/AXI shell integration + physical Ultra96-V2 deployment.
+
+---
+
+## 10. Hardware Extensions: Tile Freeze (`t=0.45`, `t=0.30`) & `-DOPT_LB_PART` Timing Closure (Stages T3, 12, 12b, 13, 14)
+
+*Sources: [`reports/hls_tile_seeds_report.json`](hls_tile_seeds_report.json), [`reports/hls_stage12_report.json`](hls_stage12_report.json), [`reports/hls_stage12b_report.json`](hls_stage12b_report.json), [`reports/hls_stage13_report.json`](hls_stage13_report.json), [`reports/hls_stage14_report.json`](hls_stage14_report.json), [`reports/eval_full_test.json`](eval_full_test.json).*
+
+### 10A. Tile Freeze Accuracy & Fixed-Point C-Simulation (`N=10,000`, As-Shipped `<16,9>/<12,4>`, `-DSTATIC_GATES`)
+
+| Model / Seed | Off `16`-ch Tiles (`42`) | Active LSB Cycles (`of 15,008`) | PyTorch `N=9,984` / `N=10,000` | HLS C-Sim `N=10,000` (`drop vs b1`) | `95% CI` (`b` / `c`) | Cosim / Predicted Cycles | Source |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`tile-t0.45` seed `42`** | `9` `[0,1,2,3,5,6,7,19,21]` | `6,672` (`0.4446`) | `88.63%` / `88.64%` | **`88.59%`** (`+0.05 pt`) | `[-0.3625, +0.4625]` (`219` / `224`) | **`52,892` `MEASURED`** *(`52,956` `EST.`)* | [`hls_stage12_report.json`](hls_stage12_report.json), [`hls_tile_seeds_report.json`](hls_tile_seeds_report.json) |
+| **`tile-t0.45` seed `43`** | `12` `[1..4,6,7,13,14,18..21]` | `6,560` (`0.4371`) | `89.00%` / `89.01%` | **`89.17%`** (`-0.14 pt`) | `[-0.5511, +0.2711]` (`227` / `213`) | `52,844` `ESTIMATED` *(`cosim` `N/A`)* | [`hls_tile_seeds_report.json`](hls_tile_seeds_report.json) |
+| **`tile-t0.45` seed `44`** | `15` `[0,2,3,5..7,17,19..21,27,32,34,37,41]` | `6,688` (`0.4456`) | `88.55%` / `88.56%` | **`88.43%`** (`+0.13 pt`) | `[-0.3267, +0.5867]` (`265` / `278`) | `52,972` `ESTIMATED` *(`cosim` `N/A`)* | [`hls_tile_seeds_report.json`](hls_tile_seeds_report.json) |
+| **`t=0.45` 3-seed summary (`n=3`)** | `12 ± 3.0` | `6,640 ± 69.74` (`0.4424`) | `88.73%` / **`88.74% ± 0.24%`** | **`88.73% ± 0.39%`** (`+0.0133 pt`) | `ddof=1` sample sd | `52,924 ± 69.74` `ESTIMATED` | [`hls_tile_seeds_report.json`](hls_tile_seeds_report.json) |
+| **`tile-t0.30` seed `42`** *(1 seed)* | `17` `[0..7,13,19..21,29,33,35,38,39]` | `4,480` (`0.2985`) | `88.02%` / `88.02%` | **`87.77%`** (`+0.26 pt`) | `[-0.2096, +0.7296]` (`274` / `300`) | **`50,636` `MEASURED`** *(`50,764` `EST.`)* | [`hls_stage12b_report.json`](hls_stage12b_report.json) |
+
+*(Note: `--tile_gates --no_abort_gates --tol 1e-5 --linear_rel_tol 1e-5` export diagnostics recorded `0` `FIX_WT` saturations across all seeds/targets, with `N=100` `gate_i=fail` in `layer3.2.conv2` [`2.2888e-5` on `t0.45 s42`; `2.8610e-5` on `s43`; `3.2425e-5` on `s44`; `3.0518e-5` on `t0.30 s42`] and `gate_iii` single-step `QuantSign` outliers `#39/#63/#85` on `t0.45 s42` and `#48` on `t0.30 s42`.)*
+
+### 10B. Stage 12/12b/13 Historical Frozen-RTL P&R (Before `-DOPT_LB_PART`)
+
+- **Frozen `R2f_tile045` (`4.000 ns` OOC P&R, Stage 12/13, [`reports/hls_stage13_report.json`](hls_stage13_report.json)):** `Default` `WNS = -0.254 ns` (`TNS -8.991 ns`, `125` fail, `51,850 LUT / 39,562 FF / 208 BRAM / 108 DSP`, `ESTIMATED` `4.254 ns` / `225.00 us`), `Explore` `WNS = -0.047 ns` (`16` fail), `ExtraTimingOpt` `WNS = -0.003 ns` (`1` fail) — a `0.251 ns` strategy spread (`0` routing errors, congestion `None`), all failing on the same `11`-level `msb_fmap -> U4 -> U3 -> msb_window_buffer` cone while `3.700 ns Default` failed at `WNS = -0.419 ns` (`199` fail -> `EST. 4.119 ns` / `217.86 us`, [`reports/hls_stage12_report.json`](hls_stage12_report.json)).
+- **Frozen `R2f_tile030` (`Stage 12b`, [`reports/hls_stage12b_report.json`](hls_stage12b_report.json)):** `csynth` (`4,334 s`, `4.469 ns`), `1`-img `xsim` cosim (`50,636` cycles `MEASURED`, `sha256: c2c52ecfed40f6f6087a30b37cf07660898d2fbb13d5625bc084473365d4d6a0`), OOC `synth_design` (`53,157 LUT / 39,776 FF / 208/216 BRAM / 111 DSP`, unplaced `WNS +0.517 ns`).
+
+### 10C. Stage 14 (`-DOPT_LB_PART`) Verification & Equal-Effort OOC Post-Route Matrix ([`reports/hls_stage14_report.json`](hls_stage14_report.json))
+
+- **Flag-OFF parity & `OPT_LB_PART` RTL properties:** `#ifdef OPT_LB_PART` in `pgconv.h:89-97` leaves Flag-OFF `g++ -E -P` SHA-256 identical to `HEAD` (`63927801...` for `STATIC_GATES`; `80306fdc...` for `BASELINE_NO_GATE`) and matches Flag-OFF `N=100` C-sim (`cmp -s PASS`) on Ada-KD (`89/100`), Published `R1f` (`91/100`), Tile `0.45` (`94/100`), and Tile `0.30` (`86/100`). With `-DOPT_LB_PART`, both tile designs maintain `Loop 1 Depth = 11, II = 1` (no `DEPENDENCE` pragma), cut `ap_sig_allocacmp` (`276 -> 12`), cut post-synth `F7/F8` muxes (`1,171/545 -> 84/33` on `t=0.45`; `1,171/544 -> 66/32` on `t=0.30`), and match Flag-OFF image-`0` RTL logits byte-for-byte in `6`-image fragile-inclusive `xsim` co-sim:
+  - `R2f_tile045_optlb` (`[0, 39, 49, 63, 85, 86]`): **`52,892`** (img 0) and `52,895` (imgs `39..86`; `mean 52,894.5`).
+  - `R2f_tile030_optlb` (`[0, 35, 48, 54, 57, 91]`): **`50,636`** (img 0) and `50,639` (imgs `35..91`; `mean 50,638.5`).
+- **`209 vs 208` BRAM side effect:** `msb_line_buffer_1_V_U` (`ticwx`) bound cleanly to `80 LUTRAM`, while `msb_line_buffer_0_V_U` (`ticvx`) triggered `WARNING: [BIND 205-102]` and bound to `2 RAMB36` (increasing total BRAM tiles from `208` to `209/216` on `R2f_tile045_optlb`, while `R2f_tile030_optlb` packed `117 R36 + 182 R18 -> 119 R36 + 178 R18` to remain `208/216`). No P&R critical path traversed those BRAMs.
+- **Complete `17`-Run Equal-Effort OOC P&R Matrix (`xczu3eg-sbva484-1-e`, `0` routing errors across all runs):**
+
+| Design | Period (`ns`) | Directive | `WNS` (`ns`) | `TNS` (`Fail / Total`) | Placer Cong. | Router Initial Cong. (`worst window`) | Post-Route `LUT / FF / BRAM / DSP` | Latency (`us`, `EST.` on `MET`) / Status |
+| :--- | :---: | :--- | :---: | :---: | :--- | :--- | :--- | :--- |
+| `R2f_tile045_optlb` | `4.000` | `Default` | `+0.001` | `0.000` (`0 / 82,209`) | `None (<5)` | `None (<5)` | `49,783 / 35,757 / 209 / 108` | **MET** (`211.57 us`) |
+| `R2f_tile045_optlb` | `3.700` | `Default` | `+0.061` | `0.000` (`0 / 82,587`) | `None (<5)` | `None (<5)` | `49,969 / 35,978 / 209 / 108` | **MET** (`195.70 us`) |
+| `R2f_tile045_optlb` | `3.700` | `ExtraTimingOpt` | `+0.007` | `0.000` (`0 / 84,132`) | `L5 North 107%` | `L6 South Long (LUT 73%, RAMB 97%)` `[3 win]` | `50,103 / 36,775 / 209 / 108` | **MET** (`195.70 us`, cong. caveat) |
+| `R2f_tile045_optlb` | `3.500` | `Default` | **`+0.051`** | `0.000` (`0 / 82,522`) | `None (<5)` | `L5 North Long (LUT 77%, RAMB 100%)` `[1 win]` | `49,823 / 35,943 / 209 / 108` | **MET (`185.12 us`, `5,401.8 img/s`)** |
+| `R2f_tile045_optlb` | `3.500` | `ExtraTimingOpt` | `+0.043` | `0.000` (`0 / 82,510`) | `None (<5)` | `L5 North Global (LUT 75%, RAMB 96%)` `[3 win]` | `49,871 / 35,938 / 209 / 108` | **MET** (`185.12 us`, `5,401.9 img/s`) |
+| `R1f` | `3.700` | `Default` | `+0.021` | `0.000` (`0 / 89,780`) | `None (<5)` | `L5 North Long (LUT 79%, RAMB 100%)` `[2 win]` | `50,027 / 38,419 / 216 / 126` | **MET** (`226.78 us`) |
+| `R1f` | `3.700` | `Explore` | `+0.064` | `0.000` (`0 / 89,792`) | `None (<5)` | `L5 North Long (LUT 79%, RAMB 100%)` `[2 win]` | `50,037 / 38,423 / 216 / 126` | **MET** (`226.78 us`) |
+| `R1f` | `3.700` | `ExtraTimingOpt` | `+0.020` | `0.000` (`0 / 90,048`) | `None (<5)` | `L5 North Global (LUT 81%, RAMB 100%)` `[2 win]` | `50,277 / 38,557 / 216 / 126` | **MET** (`226.78 us`) |
+| `R1f` | `3.500` | `Default` | `-0.241` | `-10.700` (`174 / 91,795`) | `None (<5)` | `L6 South Long (LUT 75%, RAMB 100%)` `[3 win]` | `50,473 / 39,530 / 216 / 126` | **FAIL** (`EST. 3.741 ns`, tool-limited) |
+| `R1f` | `3.500` | `Explore` | `-0.028` | `-0.410` (`77 / 91,797`) | `None (<5)` | `L6 South Long (LUT 75%, RAMB 100%)` `[3 win]` | `50,487 / 39,532 / 216 / 126` | **FAIL** (`EST. 3.528 ns`, tool-limited) |
+| `R1f` | `3.500` | `ExtraTimingOpt` | **`+0.030`** | `0.000` (`0 / 90,115`) | `None (<5)` | `L5 South Global (LUT 87%, RAMB 100%)` `[4 win]` | `50,510 / 38,560 / 216 / 126` | **MET (`214.52 us`, `4,661.5 img/s`)** |
+| `R1f` | `3.300` | `ExtraTimingOpt` | `-0.233` | `-212.810` (`3,249 / 91,475`) | `None (<5)` | `L5 North Short (LUT 87%, RAMB 100%)` `[6 win]` | `50,382 / 39,281 / 216 / 126` | **FAIL** (`EST. 3.533 ns`, tool-limited) |
+| `R2f_tile030_optlb` | `4.000` | `Default` | `+0.223` | `0.000` (`0 / 82,667`) | `None (<5)` | `None (<5)` | `49,788 / 35,707 / 208 / 111` | **MET** (`202.54 us`) |
+| `R2f_tile030_optlb` | `3.700` | `Default` | `+0.063` | `0.000` (`0 / 82,850`) | `None (<5)` | `None (<5)` | `49,916 / 35,779 / 208 / 111` | **MET** (`187.35 us`) |
+| `R2f_tile030_optlb` | `3.700` | `ExtraTimingOpt` | `+0.028` | `0.000` (`0 / 82,773`) | `None (<5)` | `L5 North Global (LUT 81%, RAMB 100%)` `[4 win]` | `50,113 / 35,746 / 208 / 111` | **MET** (`187.35 us`) |
+| `R2f_tile030_optlb` | `3.500` | `Default` | **`+0.020`** | `0.000` (`0 / 82,884`) | `None (<5)` | `None (<5)` | `49,953 / 35,796 / 208 / 111` | **MET (`177.23 us`, `5,642.5 img/s`)** |
+| `R2f_tile030_optlb` | `3.500` | `ExtraTimingOpt` | `+0.048` | `0.000` (`0 / 82,933`) | `None (<5)` | `None (<5)` | `49,851 / 35,873 / 208 / 111` | **MET** (`177.23 us`, `5,642.4 img/s`) |
+
+- **Equal-clock `3.500 ns` (`285.71 MHz`) comparison & caveats:** At `3.500 ns`, `R2f_tile045_optlb` (`185.12 us`, `185.12–185.13 us` over `6` imgs) cuts estimated latency by **`-13.70%` (`1.1588x`)** vs `R1f` (`214.52 us` under `ExtraTimingOpt` only), and `R2f_tile030_optlb` (`177.23 us`, `177.23–177.24 us` over `6` imgs) cuts it by **`-17.39%` (`1.2104x`)**, with `-18`/`-15` DSPs and `-7`/`-8` BRAM tiles. Single-run `R2f_tile045_optlb` `Default` WNS (`+0.001 / +0.061 / +0.051 ns` across `4.0 / 3.7 / 3.5 ns`) demonstrates `~ +/-0.06 ns` P&R noise; tile designs were not swept below `3.500 ns`, and `6`-image RTL co-simulation / OOC timing remain pre-shell (`NOT` board measurements).
