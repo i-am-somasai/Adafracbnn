@@ -250,22 +250,63 @@ def verify_gate_metrics_match(gate_metrics, ref_json_path, tol=1e-5):
             )
 
 
-def _load_json_by_seed(artifacts_dir, prefix, expected_seed, tile_gates=False):
-    """Find and load a results JSON in `artifacts_dir` matching prefix, seed, and tile_gates mode."""
+def _load_json_by_seed(
+    artifacts_dir,
+    prefix,
+    expected_seed,
+    tile_gates=False,
+    target_active_cycles=None,
+):
+    """Find and load a results JSON in `artifacts_dir` matching prefix, seed, tile_gates, and optional target."""
     matches = []
     for fname in sorted(os.listdir(artifacts_dir)):
         if fname.startswith(prefix) and fname.endswith(".json"):
             fpath = os.path.join(artifacts_dir, fname)
             with open(fpath, "r") as f:
                 data = json.load(f)
-            if data.get("seed") == expected_seed and bool(data.get("tile_gates", False)) == bool(tile_gates):
-                matches.append((fpath, data))
+            if data.get("seed") != expected_seed:
+                continue
+            if bool(data.get("tile_gates", False)) != bool(tile_gates):
+                continue
+            if target_active_cycles is not None:
+                tac = (data.get("args") or {}).get("target_active_cycles")
+                if tac is None or abs(float(tac) - float(target_active_cycles)) > 1e-6:
+                    continue
+            matches.append((fpath, data))
     if len(matches) != 1:
         raise FileNotFoundError(
-            f"Expected 1 JSON matching prefix='{prefix}', seed={expected_seed}, tile_gates={tile_gates} in "
+            f"Expected 1 JSON matching prefix='{prefix}', seed={expected_seed}, "
+            f"tile_gates={tile_gates}, target_active_cycles={target_active_cycles} in "
             f"{artifacts_dir}, found {len(matches)}"
         )
     return matches[0]
+
+
+def _make_tile_t045_spec(artifacts_dir, seed):
+    """Construct a strict tile-gated evaluation spec matching seed and target_active_cycles=0.45."""
+    json_path, json_data = _load_json_by_seed(
+        artifacts_dir,
+        "results_adaptive-pg-kd_tile_t0.45",
+        expected_seed=seed,
+        tile_gates=True,
+        target_active_cycles=0.45,
+    )
+    return {
+        "name": f"adaptive-pg-kd-tile-t0.45-seed{seed}",
+        "arch": "adaptive-pg-kd",
+        "seed": json_data.get("seed"),
+        "checkpoint": os.path.join(
+            artifacts_dir, f"model_adaptive-pg-kd_tile_t0.45_seed{seed}.pt"
+        ),
+        "results_json": json_path,
+        "normalize_inputs": False,
+        "collect_pg": True,
+        "is_adaptive": True,
+        "tile_gates": True,
+        "target_sparsity": json_data["args"].get("target_sparsity", 0.15),
+        "repro_target": float(json_data["final_test_accuracy"]),
+        "repro_tol": 0.05,
+    }
 
 
 def build_default_specs(artifacts_dir):
@@ -283,9 +324,6 @@ def build_default_specs(artifacts_dir):
     kd44_path, kd44_json = _load_json_by_seed(
         artifacts_dir, "results_adaptive-pg-kd", expected_seed=44
     )
-    kd_tile42_path = os.path.join(artifacts_dir, "results_adaptive-pg-kd_tile_t0.45_seed42.json")
-    with open(kd_tile42_path, "r") as f:
-        kd_tile42_json = json.load(f)
 
     return [
         {
@@ -379,20 +417,9 @@ def build_default_specs(artifacts_dir):
             "repro_target": float(kd44_json["final_test_accuracy"]),
             "repro_tol": 0.05,
         },
-        {
-            "name": "adaptive-pg-kd-tile-t0.45-seed42",
-            "arch": "adaptive-pg-kd",
-            "seed": kd_tile42_json.get("seed"),
-            "checkpoint": os.path.join(artifacts_dir, "model_adaptive-pg-kd_tile_t0.45_seed42.pt"),
-            "results_json": kd_tile42_path,
-            "normalize_inputs": False,
-            "collect_pg": True,
-            "is_adaptive": True,
-            "tile_gates": True,
-            "target_sparsity": kd_tile42_json["args"].get("target_sparsity", 0.15),
-            "repro_target": float(kd_tile42_json["final_test_accuracy"]),
-            "repro_tol": 0.05,
-        },
+        _make_tile_t045_spec(artifacts_dir, 42),
+        _make_tile_t045_spec(artifacts_dir, 43),
+        _make_tile_t045_spec(artifacts_dir, 44),
     ]
 
 

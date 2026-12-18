@@ -12,6 +12,8 @@ if REPO_ROOT not in sys.path:
 
 import model.fracbnn_cifar10 as m  # noqa: E402
 from scripts.eval_full_test import (  # noqa: E402
+    _load_json_by_seed,
+    _make_tile_t045_spec,
     evaluate_loader,
     load_model_strict,
     remap_legacy_placeholder_state_dict,
@@ -145,3 +147,24 @@ def test_legacy_placeholder_vs_template_encoder_equivalence():
 
     with torch.no_grad():
         assert torch.equal(net_ref(x), net_remapped(x))
+
+
+def test_tile_loader_does_not_match_wrong_seed_or_target(tmp_path):
+    import json
+
+    for fname, payload in [
+        ("results_adaptive-pg-kd_tile_t0.45_seed42.json", {"seed": 42, "tile_gates": True, "final_test_accuracy": 88.61, "args": {"target_active_cycles": 0.45}}),
+        ("results_adaptive-pg-kd_tile_t0.45_seed43.json", {"seed": 43, "tile_gates": True, "final_test_accuracy": 89.01, "args": {"target_active_cycles": 0.45}}),
+        ("results_adaptive-pg-kd_tile_t0.45_seed44.json", {"seed": 44, "tile_gates": True, "final_test_accuracy": 88.55, "args": {"target_active_cycles": 0.45}}),
+        ("results_adaptive-pg-kd_tile_t0.30_seed42.json", {"seed": 42, "tile_gates": True, "final_test_accuracy": 88.03, "args": {"target_active_cycles": 0.30}}),
+    ]:
+        (tmp_path / fname).write_text(json.dumps(payload))
+
+    for seed in (42, 43, 44):
+        spec = _make_tile_t045_spec(str(tmp_path), seed)
+        assert spec["seed"] == seed
+        assert spec["checkpoint"].endswith(f"seed{seed}.pt")
+        assert spec["results_json"].endswith(f"seed{seed}.json")
+
+    with pytest.raises(FileNotFoundError):
+        _load_json_by_seed(str(tmp_path), "results_adaptive-pg-kd_tile_t0.45", expected_seed=45, tile_gates=True, target_active_cycles=0.45)
