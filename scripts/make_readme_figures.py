@@ -97,46 +97,97 @@ def fig_accuracy():
 
 # ---------------------------------------------------------------- 2. pareto
 def fig_pareto():
-    fig, ax = plt.subplots(figsize=(8.2, 5))
-    def pt(x, y, c, measured, marker="o", s=70):
-        ax.scatter(x, y, s=s, marker=marker, facecolor=c if measured else "white",
-                   edgecolor=c, linewidth=2, zorder=3)
-    # published FracBNN
-    pt(BASE, EV["fracbnn-published"]["acc_10000"], GRAY, True, "s", 80)
-    ax.annotate("Published FracBNN (R1f)", (BASE, 89.09), (BASE - 200, 89.45), ha="left", fontsize=9,
-                arrowprops=dict(arrowstyle="-", color=SUB, lw=0.8))
-    # per-channel Ada-KD
+    fig, ax = plt.subplots(figsize=(8.8, 5.1))
+
+    def pt(x, y, c, measured, marker="o", s=78, z=4):
+        ax.scatter(
+            x, y, s=s, marker=marker,
+            facecolor=c if measured else "white",
+            edgecolor=c, linewidth=2.1, zorder=z,
+        )
+
+    # Subtle Pareto frontier connecting MEASURED models
+    frontier_x = [BASE, 52892, 50636]
+    frontier_y = [
+        EV["fracbnn-published"]["acc_10000"],
+        EV["adaptive-pg-kd-tile-t0.45-seed42"]["acc_10000"],
+        EV["adaptive-pg-kd-tile-t0.30-seed42"]["acc_10000"],
+    ]
+    ax.plot(frontier_x, frontier_y, ls="--", lw=1.2, color=GRAY, alpha=0.85, zorder=2)
+
+    # Baseline: Published FracBNN (R1f, no gating)
+    pub_acc = EV["fracbnn-published"]["acc_10000"]
+    pt(BASE, pub_acc, GRAY, True, "s", 88, z=4)
+    ax.annotate(
+        f"Published FracBNN (R1f, baseline)\n{BASE:,} cyc  ·  {pub_acc:.2f}%",
+        (BASE, pub_acc), (60950, 89.58), ha="left", va="center", fontsize=9, fontweight="bold", color=INK,
+        arrowprops=dict(arrowstyle="-", color=SUB, lw=0.9),
+    )
+
+    # Earlier per-channel Ada-FracBNN (seeds 42/43/44)
     for s in (42, 43, 44):
         m = EV[f"adaptive-pg-kd-seed{s}"]
-        c = est_cycles(m["gate_metrics"]["active_lsb_cycles"])
         meas = s == 42
-        if meas:
-            c = 59060                                   # R2f cosim MEASURED
-        pt(c, m["acc_10000"], BLUE, meas)
-    ax.annotate("Per-channel Ada-KD\n(seeds 42/43/44)", (59500, 87.0), (60400, 86.35), ha="left", fontsize=9,
-                arrowprops=dict(arrowstyle="-", color=SUB, lw=0.8))
-    # tile 0.45 seeds
+        c = 59060 if meas else est_cycles(m["gate_metrics"]["active_lsb_cycles"])
+        pt(c, m["acc_10000"], BLUE, meas, z=5 if meas else 4)
+    ada_mean = np.mean([EV[f"adaptive-pg-kd-seed{s}"]["acc_10000"] for s in (42, 43, 44)])
+    ax.annotate(
+        f"Ada-FracBNN Per-channel KD (s42–44)\n59,060 cyc s42 (−3.6%)  ·  {ada_mean:.2f}% mean",
+        (59060, 87.07), (59900, 86.18), ha="center", va="center", fontsize=8.8, fontweight="bold", color=BLUE,
+        arrowprops=dict(arrowstyle="-", color=BLUE, lw=0.9),
+    )
+
+    # Tile-aligned Ada-FracBNN t=0.45 (seeds 42/43/44)
+    # Inverted X axis: lower cycles (-) is farther right, higher cycles (+) is farther left.
+    t45_pos = {
+        43: (-220, +0.02, "left"),
+        42: (-220, +0.04, "left"),
+        44: (+220, -0.05, "right"),
+    }
     for p in SEEDS["per_seed"]:
-        meas = p["seed"] == 42
+        s = p["seed"]
+        meas = s == 42
         c = p["cosim_measured_cycles"] if meas else p["predicted_cycles"]["value"]
-        pt(c, p["acc_10000_pct"], ORANGE, meas)
-    ax.annotate("Tile freeze t=0.45\n(seeds 42/43/44)", (52950, 88.75), (54300, 89.55), fontsize=9,
-                arrowprops=dict(arrowstyle="-", color=SUB, lw=0.8))
-    # tile 0.30
-    pt(50636, EV["adaptive-pg-kd-tile-t0.30-seed42"]["acc_10000"], AQUA, True)
-    ax.annotate("Tile freeze t=0.30\n(seed 42)", (50636, 88.02), (50300, 88.9), fontsize=9,
-                arrowprops=dict(arrowstyle="-", color=SUB, lw=0.8))
-    ax.set_xlabel("Inference cycles per image (lower is faster)")
-    ax.set_ylabel("PyTorch test accuracy, 10,000 images (%)")
-    ax.set_xlim(49800, 62000)
-    ax.set_ylim(85.8, 90.2)
+        pt(c, p["acc_10000_pct"], ORANGE, meas, z=6 if meas else 4)
+        dx, dy, ha_align = t45_pos[s]
+        ax.text(c + dx, p["acc_10000_pct"] + dy, f"s{s}", fontsize=7.8, color=SUB,
+                ha=ha_align, va="center")
+    t45_mean = SEEDS["three_seed_summary"]["acc_10000_pct"]["mean"]
+    t45_sd = SEEDS["three_seed_summary"]["acc_9984_pct"]["sample_sd_ddof1"]
+    ax.annotate(
+        f"Ada-FracBNN Tile Freeze t=0.45 (s42–44)\n52,892 cyc s42 (−13.7%)  ·  {t45_mean:.2f} ± {t45_sd:.2f}% mean",
+        (52844, 89.10), (55850, 89.62), ha="left", va="center", fontsize=9, fontweight="bold", color="#c24d12",
+        arrowprops=dict(arrowstyle="-", color=ORANGE, lw=0.9),
+    )
+
+    # Tile-aligned Ada-FracBNN t=0.30 (seed 42)
+    t30_acc = EV["adaptive-pg-kd-tile-t0.30-seed42"]["acc_10000"]
+    pt(50636, t30_acc, AQUA, True, z=5)
+    ax.annotate(
+        f"Ada-FracBNN Tile Freeze t=0.30 (s42)\n50,636 cyc (−17.4%)  ·  {t30_acc:.2f}%",
+        (50636, t30_acc - 0.08), (54350, 86.92), ha="left", va="center", fontsize=9, fontweight="bold", color="#00856b",
+        arrowprops=dict(arrowstyle="-", color=AQUA, lw=0.9),
+    )
+
+    ax.set_xlabel("Inference cycles per image (lower / farther right is faster)")
     ax.set_ylabel("PyTorch test accuracy, 10,000 images (%)", labelpad=8)
+    ax.set_xlim(49400, 62200)
+    ax.set_ylim(85.75, 90.30)
     ax.invert_xaxis()
-    ax.legend(handles=[Line2D([], [], marker="o", ls="", mfc=SUB, mec=SUB, label="MEASURED cycles (RTL co-sim)"),
-                       Line2D([], [], marker="o", ls="", mfc="white", mec=SUB, mew=2,
-                              label="ESTIMATED cycles (61,292 - skipped LSB cycles)")],
-              loc="upper left", bbox_to_anchor=(0.0, 0.62), fontsize=8.5)
-    ax.set_title("Accuracy vs cycles per image (lower cycles to the right)", loc="left", fontsize=10.5)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{int(v):,}"))
+    ax.legend(
+        handles=[
+            Line2D([], [], marker="o", ls="", mfc=SUB, mec=SUB, label="MEASURED cycles (RTL co-sim)"),
+            Line2D([], [], marker="o", ls="", mfc="white", mec=SUB, mew=2,
+                   label="ESTIMATED cycles (61,292 − skipped LSB cycles)"),
+            Line2D([], [], ls="--", lw=1.2, color=GRAY, label="MEASURED Pareto front"),
+        ],
+        loc="upper left", bbox_to_anchor=(0.01, 0.57), fontsize=8.3,
+    )
+    ax.set_title("Ada-FracBNN vs. Published FracBNN: Accuracy vs. Inference Cycles",
+                 loc="left", fontsize=11, fontweight="bold", pad=22)
+    ax.text(0.0, 1.015, "CIFAR-10 (10,000 test images)  ·  xczu3eg (Ultra96-V2) Vivado HLS 2019.2",
+            transform=ax.transAxes, fontsize=8.6, color=SUB)
     save(fig, "fig_pareto_accuracy_vs_cycles.png")
 
 
