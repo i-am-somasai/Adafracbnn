@@ -1513,7 +1513,7 @@
     "rows": {
       "apr5_reference_whole_btp": {
         "label": "MEASURED (Vivado HLS 2019.2 csynth report, Apr 5, not post-route)",
-        "report_path": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "report_path": "<WHOLE_BTP_DIR>/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
         "clock_target_ns": 4.0,
         "clock_estimated_ns": 5.18,
         "clock_uncertainty_ns": 0.5,
@@ -1576,7 +1576,7 @@
       "R0_pristine_56b7167": {
         "label": "MEASURED (Vivado HLS 2019.2 csynth report, not post-route)",
         "csynth_elapsed_sec": 4842.509,
-        "report_path": "/home/somasai/Downloads/Adafracbnn/results/hls_3e_r0_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "report_path": "<REPO_ROOT>/results/hls_3e_r0_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
         "clock_target_ns": 4.0,
         "clock_estimated_ns": 5.18,
         "clock_uncertainty_ns": 0.5,
@@ -1639,7 +1639,7 @@
       "R1_baseline_no_gate": {
         "label": "MEASURED (Vivado HLS 2019.2 csynth report, not post-route)",
         "csynth_elapsed_sec": 4369.708,
-        "report_path": "/home/somasai/Downloads/Adafracbnn/results/hls_3e_r1_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+        "report_path": "<REPO_ROOT>/results/hls_3e_r1_scratch/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
         "clock_target_ns": 4.0,
         "clock_estimated_ns": 5.879,
         "clock_uncertainty_ns": 0.5,

@@ -244,8 +244,8 @@
         "latency_cycles_max": 232674
       },
       "postsynth_ooc_4ns_unplaced": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R1k/reports/utilization.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R1k/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R1k/reports/utilization.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R1k/reports/timing.rpt",
         "clb_luts": 49700,
         "lut_as_logic": 48413,
         "lut_as_memory": 1287,
@@ -294,9 +294,9 @@
       },
       "postsynth_ooc_4ns_unplaced": {
         "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
-        "utilization_rpt": "/home/somasai/hls_scratch/R1/reports/utilization.rpt",
-        "utilization_hier_rpt": "/home/somasai/hls_scratch/R1/reports/utilization_hier.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R1/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R1/reports/utilization.rpt",
+        "utilization_hier_rpt": "<SCRATCH_DIR>/R1/reports/utilization_hier.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R1/reports/timing.rpt",
         "synth_design_elapsed": "00:11:57",
         "vivado_total_elapsed_sec": 782.0,
         "vivado_peak_memory_mb_log": 4612.035,
@@ -406,9 +406,9 @@
       },
       "postsynth_ooc_4ns_unplaced": {
         "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
-        "utilization_rpt": "/home/somasai/hls_scratch/R2/reports/utilization.rpt",
-        "utilization_hier_rpt": "/home/somasai/hls_scratch/R2/reports/utilization_hier.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R2/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R2/reports/utilization.rpt",
+        "utilization_hier_rpt": "<SCRATCH_DIR>/R2/reports/utilization_hier.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R2/reports/timing.rpt",
         "synth_design_elapsed": "00:11:35",
         "vivado_total_elapsed_sec": 772.0,
         "vivado_peak_memory_mb_log": 4644.266,
@@ -543,8 +543,8 @@
         "latency_cycles_max": 167562
       },
       "postsynth_ooc_4ns_unplaced": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R1f/reports/utilization.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R1f/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R1f/reports/utilization.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R1f/reports/timing.rpt",
         "clb_luts": 51037,
         "lut_as_logic": 49749,
         "lut_as_memory": 1288,
@@ -610,8 +610,8 @@
         "latency_cycles_max": 167489
       },
       "postsynth_ooc_4ns_unplaced": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R2f/reports/utilization.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R2f/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R2f/reports/utilization.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R2f/reports/timing.rpt",
         "clb_luts": 52998,
         "lut_as_logic": 52574,
         "lut_as_memory": 424,
@@ -678,8 +678,8 @@
         "latency_cycles_max": 167562
       },
       "postsynth_ooc_4ns_unplaced": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/utilization.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R1f_memopt/reports/utilization.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R1f_memopt/reports/timing.rpt",
         "clb_luts": 57158,
         "lut_as_logic": 55870,
         "lut_as_memory": 1288,
@@ -715,8 +715,8 @@
         "all_pass": true
       },
       "postroute_ooc_4ns": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/utilization_route.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R1f_memopt/reports/timing_route.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R1f_memopt/reports/utilization_route.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R1f_memopt/reports/timing_route.rpt",
         "clb_luts": 56073,
         "lut_as_logic": 55082,
         "lut_as_memory": 991,
@@ -792,8 +792,8 @@
         "latency_cycles_max": 167489
       },
       "postsynth_ooc_4ns_unplaced": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/utilization.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/timing.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R2f_memopt/reports/utilization.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R2f_memopt/reports/timing.rpt",
         "clb_luts": 57404,
         "lut_as_logic": 56980,
         "lut_as_memory": 424,
@@ -829,8 +829,8 @@
         "all_pass": true
       },
       "postroute_ooc_4ns": {
-        "utilization_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/utilization_route.rpt",
-        "timing_rpt": "/home/somasai/hls_scratch/R2f_memopt/reports/timing_route.rpt",
+        "utilization_rpt": "<SCRATCH_DIR>/R2f_memopt/reports/utilization_route.rpt",
+        "timing_rpt": "<SCRATCH_DIR>/R2f_memopt/reports/timing_route.rpt",
         "clb_luts": 56218,
         "lut_as_logic": 55963,
         "lut_as_memory": 255,

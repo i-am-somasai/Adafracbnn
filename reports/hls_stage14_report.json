@@ -15,25 +15,25 @@
         "correct": 89,
         "total": 100,
         "cmp_s_pass": true,
-        "log_path": "~/hls_scratch/logs/stage14_stepb_flagoff_csim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_stepb_flagoff_csim.log"
       },
       "published_r1f": {
         "correct": 91,
         "total": 100,
         "cmp_s_pass": true,
-        "log_path": "~/hls_scratch/logs/stage14_stepb_flagoff_csim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_stepb_flagoff_csim.log"
       },
       "tile_t045_seed42": {
         "correct": 94,
         "total": 100,
         "cmp_s_pass": true,
-        "log_path": "~/hls_scratch/logs/stage14_stepb_flagoff_csim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_stepb_flagoff_csim.log"
       },
       "tile_t030_seed42": {
         "correct": 86,
         "total": 100,
         "cmp_s_pass": true,
-        "log_path": "~/hls_scratch/logs/stage14_stepf_flagoff_csim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_stepf_flagoff_csim.log"
       }
     }
   },
@@ -189,7 +189,7 @@
         "assertion_failures": 0,
         "cmp_s_vs_flag_off": true,
         "counters": "msb=45 lsb=33 (conv1=0 conv1_skipped=3 gated=33 gated_skipped=9)",
-        "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_csim_n100.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_csim_n100.log"
       },
       "cosim_6_image": {
         "image_indices": [
@@ -218,7 +218,7 @@
         "cycles_mean_exact": 52894.5,
         "cycles_aver_cosim_lat_rb": 52894,
         "cycles_max": 52895,
-        "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_xsim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_xsim.log"
       }
     },
     "R2f_tile030_optlb": {
@@ -228,7 +228,7 @@
         "assertion_failures": 0,
         "cmp_s_vs_flag_off": true,
         "counters": "msb=45 lsb=25 (conv1=0 conv1_skipped=3 gated=25 gated_skipped=17)",
-        "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_csim_n100.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_csim_n100.log"
       },
       "cosim_6_image": {
         "image_indices": [
@@ -257,7 +257,7 @@
         "cycles_mean_exact": 50638.5,
         "cycles_aver_cosim_lat_rb": 50638,
         "cycles_max": 50639,
-        "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_xsim.log"
+        "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_xsim.log"
       }
     }
   },
@@ -297,8 +297,8 @@
         "data_path_delay": "3.980ns (logic 0.376ns (9.447%) route 3.604ns (90.553%))",
         "logic_levels": "3 (LUT2=1 LUT6=2)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_4ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile045_optlb_4ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_4ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile045_optlb_4ns_default/reports",
       "latency_us_estimated_met": 211.57,
       "throughput_img_s_estimated_met": 4726.6
     },
@@ -337,8 +337,8 @@
         "data_path_delay": "3.358ns (logic 0.097ns (2.889%) route 3.261ns (97.111%))",
         "logic_levels": "0"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_3p7ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile045_optlb_3p7ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_3p7ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile045_optlb_3p7ns_default/reports",
       "latency_us_estimated_met": 195.7,
       "throughput_img_s_estimated_met": 5109.9
     },
@@ -377,8 +377,8 @@
         "data_path_delay": "3.674ns (logic 0.871ns (23.707%) route 2.803ns (76.293%))",
         "logic_levels": "6 (CARRY8=3 LUT2=1 LUT4=1 LUT6=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_3p7ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile045_optlb_3p7ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_3p7ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile045_optlb_3p7ns_extratiming/reports",
       "latency_us_estimated_met": 195.7,
       "throughput_img_s_estimated_met": 5109.9
     },
@@ -417,8 +417,8 @@
         "data_path_delay": "3.360ns (logic 0.096ns (2.857%) route 3.264ns (97.143%))",
         "logic_levels": "0"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_3p5ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile045_optlb_3p5ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_3p5ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile045_optlb_3p5ns_default/reports",
       "latency_us_estimated_met": 185.12,
       "throughput_img_s_estimated_met": 5401.9
     },
@@ -457,8 +457,8 @@
         "data_path_delay": "3.438ns (logic 1.229ns (35.748%) route 2.209ns (64.252%))",
         "logic_levels": "4 (DSP_ALU=1 DSP_C_DATA=1 DSP_OUTPUT=1 LUT5=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile045_optlb_3p5ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile045_optlb_3p5ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile045_optlb_3p5ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile045_optlb_3p5ns_extratiming/reports",
       "latency_us_estimated_met": 185.12,
       "throughput_img_s_estimated_met": 5401.9
     },
@@ -497,8 +497,8 @@
         "data_path_delay": "3.592ns (logic 0.937ns (26.086%) route 2.655ns (73.914%))",
         "logic_levels": "7 (CARRY8=2 LUT3=1 LUT4=2 LUT6=2)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p7ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p7ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p7ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p7ns_default/reports",
       "latency_us_estimated_met": 226.78,
       "throughput_img_s_estimated_met": 4409.6
     },
@@ -537,8 +537,8 @@
         "data_path_delay": "3.548ns (logic 0.096ns (2.706%) route 3.452ns (97.294%))",
         "logic_levels": "0"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p7ns_explore_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p7ns_explore/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p7ns_explore_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p7ns_explore/reports",
       "latency_us_estimated_met": 226.78,
       "throughput_img_s_estimated_met": 4409.6
     },
@@ -577,8 +577,8 @@
         "data_path_delay": "3.659ns (logic 1.008ns (27.549%) route 2.651ns (72.451%))",
         "logic_levels": "6 (CARRY8=3 LUT2=1 LUT3=1 LUT4=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p7ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p7ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p7ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p7ns_extratiming/reports",
       "latency_us_estimated_met": 226.78,
       "throughput_img_s_estimated_met": 4409.6
     },
@@ -617,8 +617,8 @@
         "data_path_delay": "3.723ns (logic 1.483ns (39.833%) route 2.240ns (60.167%))",
         "logic_levels": "10 (CARRY8=3 LUT4=4 LUT5=1 LUT6=2)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p5ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p5ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p5ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p5ns_default/reports",
       "estimated_tool_limited_period_ns": 3.741,
       "estimated_tool_limited_fmax_mhz": 267.31,
       "latency_note": "FAILS 3.500 ns; no MET latency reported (tool-limited period = 3.500 - (-0.241) = 3.741 ns, ESTIMATED)"
@@ -658,8 +658,8 @@
         "data_path_delay": "3.508ns (logic 1.029ns (29.333%) route 2.479ns (70.667%))",
         "logic_levels": "8 (CARRY8=2 LUT2=1 LUT3=2 LUT5=2 LUT6=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p5ns_explore_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p5ns_explore/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p5ns_explore_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p5ns_explore/reports",
       "estimated_tool_limited_period_ns": 3.528,
       "estimated_tool_limited_fmax_mhz": 283.45,
       "latency_note": "FAILS 3.500 ns; no MET latency reported (tool-limited period = 3.500 - (-0.028) = 3.528 ns, ESTIMATED)"
@@ -699,8 +699,8 @@
         "data_path_delay": "3.449ns (logic 1.152ns (33.401%) route 2.297ns (66.599%))",
         "logic_levels": "11 (CARRY8=8 LUT2=1 LUT3=1 LUT4=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p5ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p5ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p5ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p5ns_extratiming/reports",
       "latency_us_estimated_met": 214.52,
       "throughput_img_s_estimated_met": 4661.6
     },
@@ -739,8 +739,8 @@
         "data_path_delay": "3.443ns (logic 1.030ns (29.916%) route 2.413ns (70.084%))",
         "logic_levels": "8 (CARRY8=2 LUT2=1 LUT3=1 LUT4=1 LUT5=1 LUT6=1 MUXF7=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R1f_3p3ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R1f_3p3ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R1f_3p3ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R1f_3p3ns_extratiming/reports",
       "estimated_tool_limited_period_ns": 3.533,
       "estimated_tool_limited_fmax_mhz": 283.05,
       "latency_note": "FAILS 3.300 ns; no MET latency reported (tool-limited period = 3.300 - (-0.233) = 3.533 ns, ESTIMATED)"
@@ -780,8 +780,8 @@
         "data_path_delay": "3.690ns (logic 0.096ns (2.602%) route 3.594ns (97.398%))",
         "logic_levels": "0"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_4ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile030_optlb_4ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_4ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile030_optlb_4ns_default/reports",
       "latency_us_estimated_met": 202.54,
       "throughput_img_s_estimated_met": 4937.3
     },
@@ -820,8 +820,8 @@
         "data_path_delay": "3.619ns (logic 1.135ns (31.362%) route 2.484ns (68.638%))",
         "logic_levels": "11 (CARRY8=8 LUT2=1 LUT3=1 LUT4=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_3p7ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile030_optlb_3p7ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_3p7ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile030_optlb_3p7ns_default/reports",
       "latency_us_estimated_met": 187.35,
       "throughput_img_s_estimated_met": 5337.6
     },
@@ -860,8 +860,8 @@
         "data_path_delay": "3.653ns (logic 0.159ns (4.353%) route 3.494ns (95.647%))",
         "logic_levels": "1 (LUT6=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_3p7ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile030_optlb_3p7ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_3p7ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile030_optlb_3p7ns_extratiming/reports",
       "latency_us_estimated_met": 187.35,
       "throughput_img_s_estimated_met": 5337.6
     },
@@ -900,8 +900,8 @@
         "data_path_delay": "3.463ns (logic 1.314ns (37.944%) route 2.149ns (62.056%))",
         "logic_levels": "9 (CARRY8=4 LUT3=1 LUT4=3 LUT6=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_3p5ns_default_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile030_optlb_3p5ns_default/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_3p5ns_default_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile030_optlb_3p5ns_default/reports",
       "latency_us_estimated_met": 177.23,
       "throughput_img_s_estimated_met": 5642.4
     },
@@ -940,8 +940,8 @@
         "data_path_delay": "3.436ns (logic 1.879ns (54.686%) route 1.557ns (45.314%))",
         "logic_levels": "5 (DSP_A_B_DATA=1 DSP_ALU=1 DSP_M_DATA=1 DSP_MULTIPLIER=1 DSP_PREADD_DATA=1)"
       },
-      "log_path": "~/hls_scratch/logs/stage14_R2f_tile030_optlb_3p5ns_extratiming_pnr.log",
-      "reports_dir": "~/hls_scratch/stage14/R2f_tile030_optlb_3p5ns_extratiming/reports",
+      "log_path": "<SCRATCH_DIR>/logs/stage14_R2f_tile030_optlb_3p5ns_extratiming_pnr.log",
+      "reports_dir": "<SCRATCH_DIR>/stage14/R2f_tile030_optlb_3p5ns_extratiming/reports",
       "latency_us_estimated_met": 177.23,
       "throughput_img_s_estimated_met": 5642.4
     }

@@ -73,7 +73,7 @@
       "bram_tile": 208,
       "dsp": 108,
       "congestion_gt_5": "None",
-      "log_path": "~/hls_scratch/logs/stage12_R2f_tile045_4ns_vivado_pnr.log"
+      "log_path": "<SCRATCH_DIR>/logs/stage12_R2f_tile045_4ns_vivado_pnr.log"
     },
     {
       "strategy": "Explore (place Explore -> phys_opt AggressiveExplore -> route Explore)",
@@ -96,7 +96,7 @@
         "msb_line_buffer_0_0_fu_7533_p35[44]: fo=52"
       ],
       "congestion_gt_5": "None",
-      "log_path": "~/hls_scratch/logs/stage13_R2f_tile045_4ns_explore_pnr.log"
+      "log_path": "<SCRATCH_DIR>/logs/stage13_R2f_tile045_4ns_explore_pnr.log"
     },
     {
       "strategy": "ExtraTimingOpt (place ExtraTimingOpt -> phys_opt Explore -> route Explore)",
@@ -119,7 +119,7 @@
         "msb_line_buffer_0_0_fu_7533_p35[11]: fo=52"
       ],
       "congestion_gt_5": "None",
-      "log_path": "~/hls_scratch/logs/stage13_R2f_tile045_4ns_extratiming_pnr.log"
+      "log_path": "<SCRATCH_DIR>/logs/stage13_R2f_tile045_4ns_extratiming_pnr.log"
     }
   ],
   "r2f_tile045_strategy_wns_spread_ns": 0.251,

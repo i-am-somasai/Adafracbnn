@@ -4,7 +4,7 @@
   "mode": "out_of_context",
   "honesty_scope": "Simulation, HLS synthesis, 1-image xsim RTL co-simulation, and Vivado 2019.2 OOC synth_design only. Post-route P&R at 4.000 ns and 3.700 ns was skipped (NOT RUN (deferred to Stage 14)). No physical board run exists (NOT AVAILABLE).",
   "model_checkpoint": {
-    "checkpoint_path": "~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.30_seed42.pt",
+    "checkpoint_path": "<ARTIFACTS_DIR>/model_adaptive-pg-kd_tile_t0.30_seed42.pt",
     "checkpoint_sha256": "39659a9201c3ae00dbfdb6e3b3db09901a30de3f02ce01d1d532ee5c294d9a1c",
     "strict_load": true,
     "gate_count": 672,
@@ -141,8 +141,8 @@
     "csynth": {
       "label": "MEASURED (Vivado HLS 2019.2 csynth estimate; pessimistic for LUT/BRAM)",
       "duration_s": 4334,
-      "log_path": "~/hls_scratch/logs/R2f_tile030_csynth.log",
-      "report_path": "~/hls_scratch/R2f_tile030/reports/FracNet_T_csynth.rpt",
+      "log_path": "<SCRATCH_DIR>/logs/R2f_tile030_csynth.log",
+      "report_path": "<SCRATCH_DIR>/R2f_tile030/reports/FracNet_T_csynth.rpt",
       "est_clock_ns": 4.469,
       "latency_min": 15449,
       "latency_max": 160791,
@@ -158,12 +158,12 @@
       "flow": "manual xelab --O0 + xsim + cosim.pc.exe",
       "duration_s": 281,
       "logs": [
-        "~/hls_scratch/logs/R2f_tile030_cosim.log",
-        "~/hls_scratch/logs/R2f_tile030_xelab_o0.log",
-        "~/hls_scratch/logs/R2f_tile030_xsim.log",
-        "~/hls_scratch/logs/R2f_tile030_wrapc_pc.log"
+        "<SCRATCH_DIR>/logs/R2f_tile030_cosim.log",
+        "<SCRATCH_DIR>/logs/R2f_tile030_xelab_o0.log",
+        "<SCRATCH_DIR>/logs/R2f_tile030_xsim.log",
+        "<SCRATCH_DIR>/logs/R2f_tile030_wrapc_pc.log"
       ],
-      "lat_rb_path": "~/hls_scratch/R2f_tile030/reports/cosim_lat.rb",
+      "lat_rb_path": "<SCRATCH_DIR>/R2f_tile030/reports/cosim_lat.rb",
       "predicted_cycles": 50764,
       "prediction_formula": "61292 (R1f) - (15008 - 4480) = 50764 cycles",
       "measured_cycles": 50636,
@@ -180,8 +180,8 @@
       "label": "MEASURED (Vivado 2019.2 OOC synth_design, unplaced)",
       "duration_s": 758,
       "peak_memory_mb": 4688.625,
-      "log_path": "~/hls_scratch/logs/R2f_tile030_vivado_synth.log",
-      "reports_dir": "~/hls_scratch/R2f_tile030/reports",
+      "log_path": "<SCRATCH_DIR>/logs/R2f_tile030_vivado_synth.log",
+      "reports_dir": "<SCRATCH_DIR>/R2f_tile030/reports",
       "clb_luts": 53157,
       "lut_pct": 75.34,
       "lut_as_logic": 52733,
