@@ -439,6 +439,10 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
 - **Phase D (`d93d1f6`):** Updated [`README.md`](README.md) (`40 tests` sync, clarified C-sim `batch=1` vs `batch=100` note in §5.6) and added `6` figures (`docs/figures/fig_*.png`), [`scripts/make_readme_figures.py`](scripts/make_readme_figures.py), and `4` per-epoch JSON histories (`reports/training_runs/tile_t0.30_seed42.json`, `tile_t0.45_seed{42,43,44}.json`).
 - **Phase E (`dfc7e5b`):** Added `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/{bug_report.md, replication_report.md, config.yml}`, `.github/pull_request_template.md`, `.github/CODEOWNERS`, `.github/dependabot.yml`, and `requirements-dev.txt`.
 - **Phase G:** Neutralized `4` remaining local artifacts directory references to `<ARTIFACTS_DIR>/` in `CHANGES.md`, appended a post-Stage 14 polish entry to [`docs/STAGES.md`](docs/STAGES.md), and synchronized [`docs/FILE_GUIDE.md`](docs/FILE_GUIDE.md) across all `103` tracked files.
+- **Follow-up polish commits (`28bf31a`, `19d4d3c`, `63e585e`):**
+  - `.github/dependabot.yml` (`28bf31a`): Added `ignore` entries for `torch`, `torchvision`, and `numpy` under the `pip` ecosystem so Dependabot does not bump pinned reproducibility versions (validated with PyYAML).
+  - `LICENSE` (`19d4d3c`): Added `Copyright (c) 2026, Gaganam H V S M Soma Sai` cleanly under the existing `Copyright (c) 2021, Cornell Zhang Research Group` line (`1` added line, `0` removed).
+  - `kaggle_run.ipynb` (`63e585e`): Surgically added `'tile'` to `VALID_STAGES`/`STAGE` comment, added guarded tile smoke-sweep zip cell and `RUN_TILE_RESWEEP = False` cell (`17` cells total), kept empty `TEACHER_PATH`, kept `pytest -v`, kept separate `Part 3A`/`Part 3B` cells with all `RUN_*` toggles `False`, cleared outputs, and verified `nbformat.validate` + CI `DRY_RUN=1` execution.
 
 
 

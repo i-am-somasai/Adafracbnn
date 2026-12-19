@@ -353,3 +353,7 @@ This document traces every development, calibration, hardware-optimization, and 
   - Updated [`README.md`](../README.md), added `6` figures (`docs/figures/fig_*.png`), [`scripts/make_readme_figures.py`](../scripts/make_readme_figures.py), and `4` per-epoch JSON logs in `reports/training_runs/`, plus `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` templates/`CODEOWNERS`/`dependabot.yml`, and `requirements-dev.txt`.
   - Synchronized [`docs/FILE_GUIDE.md`](FILE_GUIDE.md) (`103` tracked files) and [`CHANGES.md`](../CHANGES.md).
 - **Evidence:** Branch `docs/readme-and-polish` commits (`d7a10e8`, `fe457b8`, `d93d1f6`, `dfc7e5b`), [`README.md`](../README.md), [`docs/FILE_GUIDE.md`](FILE_GUIDE.md), [`CHANGES.md`](../CHANGES.md).
+- **Follow-up polish (`28bf31a`, `19d4d3c`, `63e585e`):**
+  - Pinned Dependabot `pip` updates to ignore `torch`, `torchvision`, and `numpy` so reported experimental pins remain reproducible.
+  - Added project copyright line (`Copyright (c) 2026, Gaganam H V S M Soma Sai`) beneath upstream Cornell Zhang copyright in [`LICENSE`](../LICENSE).
+  - Synced [`kaggle_run.ipynb`](../kaggle_run.ipynb) (`17` cells) with `'tile'` stage support, tile smoke-sweep archive helper, and `RUN_TILE_RESWEEP = False` while keeping all `RUN_*` toggles `False`, `TEACHER_PATH` empty by default, `pytest -v` intact, and separate `Part 3A`/`Part 3B` cells (`DRY_RUN=1` `nbconvert` verified).
