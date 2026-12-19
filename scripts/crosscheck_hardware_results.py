@@ -369,4 +369,3 @@ else:
 
 print(f"\nSUMMARY: {len(results)} structured checks PASSED, {len(unsourced)} UNSOURCED claims.")
 sys.exit(1 if unsourced else 0)
-PY
