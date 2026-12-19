@@ -4,6 +4,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Keep reported training and golden-vector results reproducible across exact runtime pins.
+    ignore:
+      - dependency-name: "torch"
+      - dependency-name: "torchvision"
+      - dependency-name: "numpy"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
