@@ -443,6 +443,7 @@ All changes relative to Commit 1 (`unworld11/endingengineering@f8b613c`).
   - `.github/dependabot.yml` (`28bf31a`): Added `ignore` entries for `torch`, `torchvision`, and `numpy` under the `pip` ecosystem so Dependabot does not bump pinned reproducibility versions (validated with PyYAML).
   - `LICENSE` (`19d4d3c`): Added `Copyright (c) 2026, Gaganam H V S M Soma Sai` cleanly under the existing `Copyright (c) 2021, Cornell Zhang Research Group` line (`1` added line, `0` removed).
   - `kaggle_run.ipynb` (`63e585e`): Surgically added `'tile'` to `VALID_STAGES`/`STAGE` comment, added guarded tile smoke-sweep zip cell and `RUN_TILE_RESWEEP = False` cell (`17` cells total), kept empty `TEACHER_PATH`, kept `pytest -v`, kept separate `Part 3A`/`Part 3B` cells with all `RUN_*` toggles `False`, cleared outputs, and verified `nbformat.validate` + CI `DRY_RUN=1` execution.
+  - CI lint fix (`scripts/crosscheck_hardware_results.py`, `tests/test_tile_gates.py`): Removed a stray `PY` token and an unused test variable so the CI pyflakes step passes (no behaviour change; crosscheck output and 40 tests unchanged).
 
 
 

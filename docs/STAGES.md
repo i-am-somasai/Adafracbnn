@@ -357,3 +357,4 @@ This document traces every development, calibration, hardware-optimization, and 
   - Pinned Dependabot `pip` updates to ignore `torch`, `torchvision`, and `numpy` so reported experimental pins remain reproducible.
   - Added project copyright line (`Copyright (c) 2026, Gaganam H V S M Soma Sai`) beneath upstream Cornell Zhang copyright in [`LICENSE`](../LICENSE).
   - Synced [`kaggle_run.ipynb`](../kaggle_run.ipynb) (`17` cells) with `'tile'` stage support, tile smoke-sweep archive helper, and `RUN_TILE_RESWEEP = False` while keeping all `RUN_*` toggles `False`, `TEACHER_PATH` empty by default, `pytest -v` intact, and separate `Part 3A`/`Part 3B` cells (`DRY_RUN=1` `nbconvert` verified).
+  - Removed a stray `PY` token and an unused test variable so the CI pyflakes step passes (no behaviour change; crosscheck output and 40 tests unchanged).
