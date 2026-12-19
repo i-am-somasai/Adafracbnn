@@ -9,7 +9,7 @@
     {
       "seed": 42,
       "model": "adaptive-pg-kd-tile-t0.45-seed42",
-      "checkpoint": "~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.45_seed42.pt",
+      "checkpoint": "<ARTIFACTS_DIR>/model_adaptive-pg-kd_tile_t0.45_seed42.pt",
       "checkpoint_sha256": "0bb232f03b0bb3aae9c80ec2703a7521d753bb06768cd25e33f554288d84ce1e",
       "strict_load": true,
       "acc_9984_pct": 88.6318,
@@ -93,7 +93,7 @@
     {
       "seed": 43,
       "model": "adaptive-pg-kd-tile-t0.45-seed43",
-      "checkpoint": "~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.45_seed43.pt",
+      "checkpoint": "<ARTIFACTS_DIR>/model_adaptive-pg-kd_tile_t0.45_seed43.pt",
       "checkpoint_sha256": "490f7be69d43acaed21cd128c405190a27dd3e8131516265029bc438016608ab",
       "strict_load": true,
       "acc_9984_pct": 89.0024,
@@ -184,7 +184,7 @@
     {
       "seed": 44,
       "model": "adaptive-pg-kd-tile-t0.45-seed44",
-      "checkpoint": "~/Downloads/adafracbnn_artifacts/model_adaptive-pg-kd_tile_t0.45_seed44.pt",
+      "checkpoint": "<ARTIFACTS_DIR>/model_adaptive-pg-kd_tile_t0.45_seed44.pt",
       "checkpoint_sha256": "2a775a7ba0c418ecccc53509acd0bda46a22c9f59a01b35ba7139b40e32c5bec",
       "strict_load": true,
       "acc_9984_pct": 88.5517,

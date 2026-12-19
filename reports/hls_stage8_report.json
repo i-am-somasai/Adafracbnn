@@ -8,7 +8,7 @@
   "stage8b_hls_3ns_target_experiment": {
     "hypothesis": "Setting create_clock -period 3.0 (12.5% uncertainty) in a scratch syn_csynth.tcl might make Vivado HLS split the combinational U4 -> U3 33:1 mux chain inside binary_conv3x3_tile without editing pgconv.h.",
     "config": {
-      "scratch_dir": "/home/somasai/hls_scratch/R2f_hls3ns",
+      "scratch_dir": "<SCRATCH_DIR>/R2f_hls3ns",
       "flags": "-DSTATIC_GATES -DOPT_QPACK -DOPT_GETIMG -DOPT_AVGPOOL",
       "weights": "Ada-KD seed42",
       "hls_clock_target_ns": 3.0,
@@ -18,7 +18,7 @@
     },
     "step1_csynth_measured": {
       "duration_s": 4134,
-      "live_log": "/home/somasai/hls_scratch/logs/R2f_hls3ns_csynth.log",
+      "live_log": "<SCRATCH_DIR>/logs/R2f_hls3ns_csynth.log",
       "top_estimated_clock_ns": 5.004,
       "top_estimated_clock_baseline_r2f_4ns_ns": 5.879,
       "tile_estimated_clock_ns": 4.346,
@@ -32,7 +32,7 @@
       "ap_sig_allocacmp_count_baseline_r2f_4ns": 276,
       "u4_u3_chain_status": "STILL COMBINATIONAL IN ONE CYCLE (UNCHANGED)",
       "rtl_evidence": {
-        "file": "/home/somasai/hls_scratch/R2f_hls3ns/bnn.prj/solution1/syn/verilog/binary_conv3x3_tile.v",
+        "file": "<SCRATCH_DIR>/R2f_hls3ns/bnn.prj/solution1/syn/verilog/binary_conv3x3_tile.v",
         "stage_allocation": "verbose.rpt: operation 770 msb_window_buffer_0_5 (U3) in ST_5, operation 983 msb_line_buffer_0_0 (U4) in ST_6; Loop 1 depth expanded from 11 to 14 downstream (compute_engine_64 / adder reduction), while line-buffer bypasses remain combinational.",
         "combinational_chain_lines": "Line 15148 (ap_sig_allocacmp_msb_line_buffer_1_3_33 = msb_inputs_V_q0) -> Lines 8248-8284 (FracNet_T_mux_336cvx_U4, dout msb_line_buffer_0_0_fu_7536_p35) -> Line 14884 (ap_sig_allocacmp_msb_line_buffer_0_3_33 = msb_line_buffer_0_0_fu_7536_p35) -> Lines 8172-8208 (FracNet_T_mux_336cvx_U3, dout msb_window_buffer_0_5_fu_6632_p35) -> Line 13621 (msb_window_buffer_0_1_fu_496 <= msb_window_buffer_0_5_fu_6632_p35)."
       }

@@ -29,7 +29,7 @@
     }
   },
   "stage7b_r2f_tool_only_timing_attempts": {
-    "checkpoint_input": "/home/somasai/hls_scratch/R2f/reports/post_synth.dcp",
+    "checkpoint_input": "<SCRATCH_DIR>/R2f/reports/post_synth.dcp",
     "clock_constraint_ns": 4.0,
     "verified_directives_2019_2": {
       "place_design": "Explore",
@@ -72,7 +72,7 @@
         "logic_levels": "11 (LUT5=1 LUT6=5 MUXF7=3 MUXF8=2)"
       },
       "congestion": "Placer <=5; router initial None (>5); 0 failed nets",
-      "reports_dir": "/home/somasai/hls_scratch/stage7b/flow1/reports"
+      "reports_dir": "<SCRATCH_DIR>/stage7b/flow1/reports"
     },
     "flow2": {
       "label": "MEASURED",
@@ -106,10 +106,10 @@
         "logic_levels": "11 (LUT5=1 LUT6=5 MUXF7=3 MUXF8=2)"
       },
       "congestion": "None (>5); 0 failed nets",
-      "reports_dir": "/home/somasai/hls_scratch/stage7b/flow2/reports"
+      "reports_dir": "<SCRATCH_DIR>/stage7b/flow2/reports"
     },
     "verdict": "Neither Flow 1 (-0.211 ns) nor Flow 2 (-0.138 ns) closes R2f at 4.000 ns (default P&R remains best at -0.042 ns / 5 failing endpoints); triggered Stage 7D (-DOPT_MSB_REG).",
-    "live_log": "/home/somasai/hls_scratch/logs/7b_R2f_explore_vivado_pnr.log"
+    "live_log": "<SCRATCH_DIR>/logs/7b_R2f_explore_vivado_pnr.log"
   },
   "stage7c_3p7ns_fmax_sweep": {
     "flow": "default (opt_design -> place_design -> phys_opt_design -> route_design)",
@@ -143,7 +143,7 @@
           "route_pct": 93.311,
           "logic_levels": "1 (LUT6=1)"
         },
-        "reports_dir": "/home/somasai/hls_scratch/stage7c/R1k_3p7ns/reports"
+        "reports_dir": "<SCRATCH_DIR>/stage7c/R1k_3p7ns/reports"
       },
       "R1f": {
         "label": "MEASURED",
@@ -172,7 +172,7 @@
           "route_pct": 73.914,
           "logic_levels": "7 (CARRY8=2 LUT3=1 LUT4=2 LUT6=2)"
         },
-        "reports_dir": "/home/somasai/hls_scratch/stage7c/R1f_3p7ns/reports"
+        "reports_dir": "<SCRATCH_DIR>/stage7c/R1f_3p7ns/reports"
       },
       "R2f": {
         "label": "MEASURED",
@@ -203,7 +203,7 @@
           "route_pct": 49.373,
           "logic_levels": "11 (LUT5=1 LUT6=5 MUXF7=3 MUXF8=2)"
         },
-        "reports_dir": "/home/somasai/hls_scratch/stage7c/R2f_3p7ns/reports"
+        "reports_dir": "<SCRATCH_DIR>/stage7c/R2f_3p7ns/reports"
       }
     }
   },
@@ -243,7 +243,7 @@
         "cycles": 61292,
         "delta_vs_r1f_cycles": 0,
         "cmp_s_vs_r1_img0_ref": "PASS (28433d78...)",
-        "report_path": "/home/somasai/hls_scratch/R1f_reg/reports/FracNet_T_cosim.rpt"
+        "report_path": "<SCRATCH_DIR>/R1f_reg/reports/FracNet_T_cosim.rpt"
       },
       "vivado_synth_measured": {
         "duration_s": 837,
@@ -257,7 +257,7 @@
         "dsp": 125,
         "dsp_pct": 34.72,
         "wns_unplaced_ns": 0.903,
-        "reports_dir": "/home/somasai/hls_scratch/R1f_reg/reports"
+        "reports_dir": "<SCRATCH_DIR>/R1f_reg/reports"
       },
       "post_route_4ns_default_measured": {
         "duration_s": 1124,
@@ -290,7 +290,7 @@
           "route_pct": 97.512,
           "logic_levels": "0"
         },
-        "reports_dir": "/home/somasai/hls_scratch/stage7d/R1f_reg_default/reports"
+        "reports_dir": "<SCRATCH_DIR>/stage7d/R1f_reg_default/reports"
       }
     },
     "R2f_reg": {
@@ -312,7 +312,7 @@
         "cycles": 59060,
         "delta_vs_r2f_cycles": 0,
         "cmp_s_vs_r2_img0_ref": "PASS (232f4ebc...)",
-        "lat_rb_path": "/home/somasai/hls_scratch/R2f_reg/reports/cosim_lat.rb"
+        "lat_rb_path": "<SCRATCH_DIR>/R2f_reg/reports/cosim_lat.rb"
       },
       "vivado_synth_measured": {
         "duration_s": 767,
@@ -326,7 +326,7 @@
         "dsp": 108,
         "dsp_pct": 30.0,
         "wns_unplaced_ns": 0.633,
-        "reports_dir": "/home/somasai/hls_scratch/R2f_reg/reports"
+        "reports_dir": "<SCRATCH_DIR>/R2f_reg/reports"
       },
       "post_route_4ns_default_measured": {
         "duration_s": 1855,
@@ -361,7 +361,7 @@
           "route_pct": 68.704,
           "logic_levels": "12 (LUT2=1 LUT5=1 LUT6=5 MUXF7=3 MUXF8=2)"
         },
-        "reports_dir": "/home/somasai/hls_scratch/stage7d/R2f_reg_default/reports"
+        "reports_dir": "<SCRATCH_DIR>/stage7d/R2f_reg_default/reports"
       }
     },
     "conclusion": "OPT_MSB_REG successfully breaks ram_reg -> U4 -> U3 by registering q0 via q0_t0 -> q0_t1, with 0 extra cycles in cosim, but does not close Ada timing at 250 MHz (WNS -0.241 ns vs R2f -0.042 ns) because U4 -> U3 remains chained in a single cycle inside frozen binary_conv3x3_tile."

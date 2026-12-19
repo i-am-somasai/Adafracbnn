@@ -82,7 +82,6 @@ def test_tile_gate_expansion_shape_and_init():
 def test_default_flags_reproduce_old_losses_and_forward_exactly():
     torch.manual_seed(42)
     x = torch.rand(4, 3, 32, 32)
-    y = torch.tensor([1, 3, 5, 7], dtype=torch.long)
 
     torch.manual_seed(99)
     net_old = resnet20(batch_size=4, num_gpus=1, adaptive_pg=True, target_sparsity=0.15)

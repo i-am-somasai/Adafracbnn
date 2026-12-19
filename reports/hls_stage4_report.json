@@ -2,7 +2,7 @@
   "stage": "Stage 4 (4A-4C, 4E; 4D deferred to next prompt)",
   "stage4a_official_source_calibration": {
     "official_repo": "https://github.com/cornell-zhang/FracBNN",
-    "local_clone_outside_repo": "/home/somasai/hls_scratch/official_fracbnn",
+    "local_clone_outside_repo": "<SCRATCH_DIR>/official_fracbnn",
     "r_off_status": "DROPPED by user decision: official == pristine minus gating, so R1 (+ -DKEEP_CONV1_LSB) is the official-equivalent baseline.",
     "weight_sha256_parity": {
       "conv_weights.h": "11549fa118c73da8b7ea0fc940c674a4fe4b76560347d4998a4ebaa041f1bc53 (identical in official and 56b7167)",
@@ -60,15 +60,15 @@
   },
   "apr5_postsynth_calibration": {
     "provenance": {
-      "csynth_rpt": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt (2026-04-05 13:46:18)",
-      "rtl_v": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/verilog/FracNet_T.v (2026-04-05 13:46:17)",
-      "postsynth_dir": "/home/somasai/Downloads/whole_btp/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/reports/run_20260405_145051/ (2026-04-05 14:50:52)",
+      "csynth_rpt": "<WHOLE_BTP_DIR>/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt (2026-04-05 13:46:18)",
+      "rtl_v": "<WHOLE_BTP_DIR>/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/bnn.prj/solution1/syn/verilog/FracNet_T.v (2026-04-05 13:46:17)",
+      "postsynth_dir": "<WHOLE_BTP_DIR>/BTP_COMPLETE_PROJECT/Updated_BTP/xcel-cifar10/source/reports/run_20260405_145051/ (2026-04-05 14:50:52)",
       "gate_mask_rom_dat_match": "672/672 floats in FracNet_T_gate_mask_rom.dat match 56b7167 gate_mask.cc with max_abs_diff=0.0",
       "hierarchical_utilization": "NOT AVAILABLE (vivado_syn.tcl ran flat report_utilization only)"
     },
     "postsynth_measured": {
-      "utilization_rpt": "/home/somasai/stage4_review/apr5_postsynth/synthesis_utilization.rpt",
-      "timing_rpt": "/home/somasai/stage4_review/apr5_postsynth/synthesis_timing.rpt",
+      "utilization_rpt": "<STAGE4_REVIEW_DIR>/apr5_postsynth/synthesis_utilization.rpt",
+      "timing_rpt": "<STAGE4_REVIEW_DIR>/apr5_postsynth/synthesis_timing.rpt",
       "clb_luts": 52967,
       "lut_as_logic": 51681,
       "lut_as_memory": 1286,
@@ -165,7 +165,7 @@
         "flags": "-O3 -DBASELINE_NO_GATE (includes H2.5 Conv1 unused LSB skip)",
         "csynth_estimated_pessimistic": {
           "label": "MEASURED (Vivado HLS 2019.2 csynth estimate, pessimistic; post-synthesis is authoritative)",
-          "report_path": "/home/somasai/hls_scratch/R1_cosim/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+          "report_path": "<SCRATCH_DIR>/R1_cosim/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
           "clock_estimated_ns": 5.879,
           "latency_cycles_min": 27718,
           "latency_cycles_max": 229356,
@@ -187,9 +187,9 @@
         },
         "postsynth_measured": {
           "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
-          "utilization_rpt": "/home/somasai/hls_scratch/R1/reports/utilization.rpt",
-          "utilization_hier_rpt": "/home/somasai/hls_scratch/R1/reports/utilization_hier.rpt",
-          "timing_rpt": "/home/somasai/hls_scratch/R1/reports/timing.rpt",
+          "utilization_rpt": "<SCRATCH_DIR>/R1/reports/utilization.rpt",
+          "utilization_hier_rpt": "<SCRATCH_DIR>/R1/reports/utilization_hier.rpt",
+          "timing_rpt": "<SCRATCH_DIR>/R1/reports/timing.rpt",
           "synth_design_elapsed": "00:11:57",
           "vivado_total_elapsed_sec": 782.0,
           "vivado_peak_memory_mb_log": 4612.035,
@@ -250,7 +250,7 @@
         "flags": "-O3 -DSTATIC_GATES (Ada seed42 KD mask + H2.3 tile skipping + H2.5 Conv1 LSB skip)",
         "csynth_estimated_pessimistic": {
           "label": "MEASURED (Vivado HLS 2019.2 csynth estimate, pessimistic; post-synthesis is authoritative)",
-          "report_path": "/home/somasai/hls_scratch/R2/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
+          "report_path": "<SCRATCH_DIR>/R2/bnn.prj/solution1/syn/report/FracNet_T_csynth.rpt",
           "elapsed_sec": 4159.03,
           "clock_estimated_ns": 5.879,
           "latency_cycles_min": 24225,
@@ -275,9 +275,9 @@
         },
         "postsynth_measured": {
           "label": "MEASURED (Vivado 2019.2 out-of-context synth_design, not post-route)",
-          "utilization_rpt": "/home/somasai/hls_scratch/R2/reports/utilization.rpt",
-          "utilization_hier_rpt": "/home/somasai/hls_scratch/R2/reports/utilization_hier.rpt",
-          "timing_rpt": "/home/somasai/hls_scratch/R2/reports/timing.rpt",
+          "utilization_rpt": "<SCRATCH_DIR>/R2/reports/utilization.rpt",
+          "utilization_hier_rpt": "<SCRATCH_DIR>/R2/reports/utilization_hier.rpt",
+          "timing_rpt": "<SCRATCH_DIR>/R2/reports/timing.rpt",
           "synth_design_elapsed": "00:11:35",
           "vivado_total_elapsed_sec": 772.0,
           "vivado_peak_memory_mb_log": 4644.266,
@@ -364,7 +364,7 @@
     },
     "R1_baseline_no_gate": {
       "label": "MEASURED (Vivado HLS 2019.2 cosim_design xsim, 1 image idx=0)",
-      "report_path": "/home/somasai/hls_scratch/R1_cosim/bnn.prj/solution1/sim/report/FracNet_T_cosim.rpt",
+      "report_path": "<SCRATCH_DIR>/R1_cosim/bnn.prj/solution1/sim/report/FracNet_T_cosim.rpt",
       "rtl_status": "Verilog Pass",
       "latency_cycles_min": 94156,
       "latency_cycles_avg": 94156,
@@ -379,8 +379,8 @@
     },
     "R2_ada_static_gates_h23_h25": {
       "label": "MEASURED (manual xelab --O0 + xsim + cosim.pc.exe flow on unmodified R2 RTL; stock xelab segfaulted on FracNet_T_ap_fcmp_0_no_dsp_32.vhd)",
-      "lat_rb_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/verilog/FracNet_T.result.lat.rb",
-      "rtl_tvout_path": "/home/somasai/hls_scratch/R2_cosim/bnn.prj/solution1/sim/tv/rtldatafile/rtl.FracNet_T.autotvout_RESULT.dat",
+      "lat_rb_path": "<SCRATCH_DIR>/R2_cosim/bnn.prj/solution1/sim/verilog/FracNet_T.result.lat.rb",
+      "rtl_tvout_path": "<SCRATCH_DIR>/R2_cosim/bnn.prj/solution1/sim/tv/rtldatafile/rtl.FracNet_T.autotvout_RESULT.dat",
       "stock_cosim_note": "Stock xelab (default --O2) crashed with SIGSEGV in Pass Through NonSizing Optimizer when elaborating mixed Verilog + FracNet_T_ap_fcmp_0_no_dsp_32.vhd (floating_point_v7_1_9). Re-running xelab --O0 with LD_LIBRARY_PATH prepending Xilinx lnx64/tools/gdb_v7_2 (for libncurses.so.5) on unmodified R2 RTL completed xsim and cosim.pc.exe cleanly.",
       "latency_cycles_min": 91916,
       "latency_cycles_avg": 91916,

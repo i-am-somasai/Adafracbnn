@@ -342,3 +342,19 @@ This document traces every development, calibration, hardware-optimization, and 
     - `R2f_tile045_optlb` (`52,892` img-0 cyc): `4.000 ns Default` (`+0.001`), `3.700 ns Default` (`+0.061`), `3.700 ns ExtraTimingOpt` (`+0.007`, `P=L5 / R=L6` caveat), `3.500 ns Default` (**`+0.051 ns`**, `49,823 LUT / 35,943 FF / 209 BRAM / 108 DSP`, **`185.12 us` `ESTIMATED`**, `-13.70%` vs `R1f`), `3.500 ns ExtraTimingOpt` (`+0.043 ns`) all **MET**. P&R noise `~ +/-0.06 ns` (`+0.001 / +0.061 / +0.051 ns` across `4.0 / 3.7 / 3.5 ns` `Default`).
     - `R2f_tile030_optlb` (`50,636` img-0 cyc): all `5` runs (`4.0 / 3.7 / 3.5 ns` `Default` & `ExtraTimingOpt`) **MET** cleanly (`4.0 ns Default +0.223 ns`; `3.5 ns Default +0.020 ns`, `49,953 LUT / 35,796 FF / 208 BRAM / 111 DSP`, **`177.23 us` `ESTIMATED`**, `-17.39%` vs `R1f`; `3.5 ns ExtraTimingOpt +0.048 ns`). No sweeps below `3.500 ns` were run for the tile designs.
 - **Evidence:** Commit `5acf35d`, [`hls/xcel-cifar10/source/pgconv.h`](../hls/xcel-cifar10/source/pgconv.h), [`reports/hls_stage14_report.json`](../reports/hls_stage14_report.json), [`CHANGES.md`](../CHANGES.md).
+
+---
+
+### Docs & Repository Polish (`docs/readme-and-polish`, post-Stage 14)
+- **Goal:** Prepare the public repository with verified documentation, visualizations, provenance notes, sanitized report paths, citation metadata, and community templates without altering model semantics, HLS sources, tests, or `reports/HARDWARE_RESULTS.md`.
+- **What we did:**
+  - Added [`hls/xcel-cifar10/UPSTREAM_NOTES.md`](../hls/xcel-cifar10/UPSTREAM_NOTES.md) clarifying that inherited board/deployment files (`bitstream_prepare/*`, `deploy/FracNet-CIFAR10.py`) and `weights_tb.h` were never run or validated for physical FPGA execution.
+  - Sanitized host-specific workspace paths (`<REPO_ROOT>`, `<WHOLE_BTP_DIR>`, `<ARTIFACTS_DIR>`, `<SCRATCH_DIR>`, `<STAGE4_REVIEW_DIR>`) across `11` JSON reports and `reports/h23_h25.patch` with lossless structure verification and zero `crosscheck_hardware_results.py` regressions.
+  - Updated [`README.md`](../README.md), added `6` figures (`docs/figures/fig_*.png`), [`scripts/make_readme_figures.py`](../scripts/make_readme_figures.py), and `4` per-epoch JSON logs in `reports/training_runs/`, plus `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` templates/`CODEOWNERS`/`dependabot.yml`, and `requirements-dev.txt`.
+  - Synchronized [`docs/FILE_GUIDE.md`](FILE_GUIDE.md) (`103` tracked files) and [`CHANGES.md`](../CHANGES.md).
+- **Evidence:** Branch `docs/readme-and-polish` commits (`d7a10e8`, `fe457b8`, `d93d1f6`, `dfc7e5b`), [`README.md`](../README.md), [`docs/FILE_GUIDE.md`](FILE_GUIDE.md), [`CHANGES.md`](../CHANGES.md).
+- **Follow-up polish (`28bf31a`, `19d4d3c`, `63e585e`):**
+  - Pinned Dependabot `pip` updates to ignore `torch`, `torchvision`, and `numpy` so reported experimental pins remain reproducible.
+  - Added project copyright line (`Copyright (c) 2026, Gaganam H V S M Soma Sai`) beneath upstream Cornell Zhang copyright in [`LICENSE`](../LICENSE).
+  - Synced [`kaggle_run.ipynb`](../kaggle_run.ipynb) (`17` cells) with `'tile'` stage support, tile smoke-sweep archive helper, and `RUN_TILE_RESWEEP = False` while keeping all `RUN_*` toggles `False`, `TEACHER_PATH` empty by default, `pytest -v` intact, and separate `Part 3A`/`Part 3B` cells (`DRY_RUN=1` `nbconvert` verified).
+  - Removed a stray `PY` token and an unused test variable so the CI pyflakes step passes (no behaviour change; crosscheck output and 40 tests unchanged).

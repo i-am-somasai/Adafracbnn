@@ -81,7 +81,7 @@
       "delta_vs_r1f_cycles": 0,
       "sha256_img0_logits": "28433d784cef3ce7ac65ed4a8d37f4eaa46fb7ed0fed12bc86586715829ada9c",
       "cmp_s_vs_csim_and_non_memopt": "PASS (byte-identical to r1_img0_ref.bin, R1k, and R1f)",
-      "report_path": "/home/somasai/hls_scratch/R1f_memopt/reports/FracNet_T_cosim.rpt"
+      "report_path": "<SCRATCH_DIR>/R1f_memopt/reports/FracNet_T_cosim.rpt"
     },
     "R2f_memopt": {
       "label": "MEASURED (manual xelab --O0 + xsim + cosim.pc.exe, idx=0; stock xelab segfaulted on FracNet_T_ap_fcmp_0_no_dsp_32.vhd)",
@@ -94,7 +94,7 @@
       "delta_vs_r2f_cycles": 0,
       "sha256_img0_logits": "232f4ebccaafa9c459ae171c9821abdba797030a3812f134464b5ce827ff8a82",
       "cmp_s_vs_csim_and_non_memopt": "PASS (byte-identical to r2_img0_ref.bin and R2f)",
-      "lat_rb_path": "/home/somasai/hls_scratch/R2f_memopt/reports/cosim_lat.rb"
+      "lat_rb_path": "<SCRATCH_DIR>/R2f_memopt/reports/cosim_lat.rb"
     },
     "memopt_cycle_conclusion": "MEM_OPT (ROM_1P_LUTRAM) changes cycle count by 0 in both Baseline (61,292) and Ada (59,060) and produces byte-identical RTL logits."
   },
@@ -193,8 +193,8 @@
         "stage8a_passing_row_note": "WNS >= 0 stops P&R timing closure; 4.000 - WNS is NOT Fmax for rows meeting 4.000 ns (achieved_period / latency_us_at_achieved_period retained for Stage 6 archival record only; superseded by Stage 7C 3.700 ns sweep and Stage 8A own-best-clock table).",
         "latency_us_at_4ns_nominal": 389.87,
         "latency_us_at_achieved_period": 380.32,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R1k_default/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R1k_default_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R1k_default/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R1k_default_vivado_pnr.log",
         "determinism_repeat_note": null,
         "speedup_vs_r1k_at_4ns_nominal": 1.0,
         "speedup_vs_r1k_at_achieved_period": 1.0
@@ -289,8 +289,8 @@
         "stage8a_passing_row_note": "WNS >= 0 stops P&R timing closure; 4.000 - WNS is NOT Fmax for rows meeting 4.000 ns (superseded by Stage 7C 3.700 ns sweep and Stage 8A own-best-clock table).",
         "latency_us_at_4ns_nominal": 245.17,
         "latency_us_at_achieved_period": 241.25,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R1f_default/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R1f_default_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R1f_default/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R1f_default_vivado_pnr.log",
         "determinism_repeat_note": null,
         "speedup_vs_r1k_at_4ns_nominal": 1.59,
         "speedup_vs_r1k_at_achieved_period": 1.576
@@ -384,8 +384,8 @@
         },
         "latency_us_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us if timing closed)",
         "latency_us_at_achieved_period": 238.72,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R2f_default/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R2f_default_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R2f_default/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R2f_default_vivado_pnr.log",
         "determinism_repeat_note": null,
         "speedup_vs_r1k_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (1.65x cycle ratio only)",
         "speedup_vs_r1k_at_achieved_period_archival": "1.593 (vs R1k 3.902 ns archival; superseded by Stage 8A own-best-clock comparison where R2f @ 4.042 ns is +5.27% slower than R1f @ 3.700 ns)"
@@ -483,8 +483,8 @@
         "stage8a_passing_row_note": "WNS >= 0 stops P&R timing closure; 4.000 - WNS is NOT Fmax for rows meeting 4.000 ns.",
         "latency_us_at_4ns_nominal": 245.17,
         "latency_us_at_achieved_period": 242.84,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R1f_memopt_default/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R1f_memopt_default_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R1f_memopt_default/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R1f_memopt_default_vivado_pnr.log",
         "determinism_repeat_note": "Matches Stage 5 R1f_memopt utilization_route.rpt and timing_route.rpt identically outside date/command headers",
         "speedup_vs_r1k_at_4ns_nominal": 1.59,
         "speedup_vs_r1k_at_achieved_period": 1.566
@@ -583,8 +583,8 @@
         },
         "latency_us_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us if timing closed)",
         "latency_us_at_achieved_period": 259.69,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R2f_memopt_default/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R2f_memopt_default_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R2f_memopt_default/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R2f_memopt_default_vivado_pnr.log",
         "determinism_repeat_note": "Matches Stage 5 R2f_memopt utilization_route.rpt and timing_route.rpt identically outside date/command headers",
         "speedup_vs_r1k_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (1.65x cycle ratio only)",
         "speedup_vs_r1k_at_achieved_period_archival": "1.465 (vs R1k 3.902 ns archival; row fails 4.000 ns at -0.397 ns)"
@@ -681,8 +681,8 @@
         "stage8a_passing_row_note": "WNS >= 0 stops P&R timing closure; 4.000 - WNS is NOT Fmax for rows meeting 4.000 ns.",
         "latency_us_at_4ns_nominal": 245.17,
         "latency_us_at_achieved_period": 242.84,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R1f_memopt_explore/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R1f_memopt_explore_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R1f_memopt_explore/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R1f_memopt_explore_vivado_pnr.log",
         "determinism_repeat_note": null,
         "speedup_vs_r1k_at_4ns_nominal": 1.59,
         "speedup_vs_r1k_at_achieved_period": 1.566
@@ -783,8 +783,8 @@
         },
         "latency_us_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (would be 236.24 us if timing closed)",
         "latency_us_at_achieved_period": 248.23,
-        "reports_dir": "/home/somasai/hls_scratch/stage6c/R2f_memopt_explore/reports",
-        "live_log": "/home/somasai/hls_scratch/logs/6c_R2f_memopt_explore_vivado_pnr.log",
+        "reports_dir": "<SCRATCH_DIR>/stage6c/R2f_memopt_explore/reports",
+        "live_log": "<SCRATCH_DIR>/logs/6c_R2f_memopt_explore_vivado_pnr.log",
         "determinism_repeat_note": null,
         "speedup_vs_r1k_at_4ns_nominal": "HYPOTHETICAL, row fails 250 MHz at 4.000 ns (1.65x cycle ratio only)",
         "speedup_vs_r1k_at_achieved_period_archival": "1.532 (vs R1k 3.902 ns archival; row fails 4.000 ns at -0.203 ns)"
